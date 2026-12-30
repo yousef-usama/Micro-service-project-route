@@ -96,7 +96,7 @@ test('customer journey: register → shop → order → notifications → cancel
 
 test('admin journey: add product → visible in shop', async () => {
   await page.fill('input[name=email]', 'admin@shop.local');
-  await page.fill('input[name=password]', 'admin123');
+  await page.fill('input[name=password]', process.env.ADMIN_PASSWORD || 'admin123');
   await page.click('#authSubmit');
   await page.waitForSelector('#adminTab:not([hidden])');
   await page.click('#adminTab');

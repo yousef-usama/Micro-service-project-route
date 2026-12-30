@@ -1,0 +1,15 @@
+# Test-only override, used by scripts/test-stack.sh. The integration tests check
+# Postgres, Redis and product-service directly, so this opens them on localhost
+# only. Never use it for a normal run.
+services:
+  postgres:
+    ports: ["127.0.0.1:${TEST_PG_PORT:-15432}:5432"]
+    networks: [backend, test]
+  redis:
+    ports: ["127.0.0.1:${TEST_REDIS_PORT:-16379}:6379"]
+    networks: [backend, test]
+  product-service:
+    ports: ["127.0.0.1:${TEST_PRODUCT_PORT:-13002}:3002"]
+    networks: [backend, test]
+networks:
+  test: {}

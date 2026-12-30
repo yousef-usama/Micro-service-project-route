@@ -1,0 +1,10 @@
+# Allow-list: only what the images need ever reaches the build context.
+*
+!services
+!frontend
+!docker/load-secrets.js
+!docker/healthcheck.js
+!docker/init-db.js
+**/node_modules
+**/.env*
+**/*.log

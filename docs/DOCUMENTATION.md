@@ -221,7 +221,7 @@ actionlint
 ./scripts/ci/act.sh        # runs the pipeline in Docker with act
 ```
 
-`act` can't reproduce CodeQL uploads, keyless signing or the push to GHCR. Those run only on GitHub.
+`act` can't reproduce CodeQL uploads, keyless signing or the push to GHCR. It also can't pass artifacts between jobs with the current artifact actions ([nektos/act#6114](https://github.com/nektos/act/issues/6114)), so jobs share one folder instead. Those parts run only on GitHub.
 
 ## 7. Docker vs Kubernetes
 

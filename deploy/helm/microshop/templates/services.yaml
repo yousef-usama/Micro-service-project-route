@@ -1,0 +1,135 @@
+{{- $root := . }}
+{{- $tag := required "image.tag is required (use a git commit SHA)" .Values.image.tag }}
+{{- range $name, $svc := .Values.services }}
+{{- $ctx := dict "root" $root "name" $name "svc" $svc }}
+{{- $image := printf "%s/microshop-%s:%s" $root.Values.image.registry $name $tag }}
+---
+apiVersion: apps/v1
+kind: {{ ternary "StatefulSet" "Deployment" (default false $svc.stateful) }}
+metadata:
+  name: {{ $name }}
+  labels: {{- include "microshop.labels" $ctx | nindent 4 }}
+spec:
+  {{- if or $svc.stateful (not $root.Values.autoscaling.enabled) }}
+  replicas: {{ $svc.replicas }}
+  {{- end }}
+  {{- if $svc.stateful }}
+  serviceName: {{ $name }}
+  {{- else }}
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: { maxUnavailable: 0, maxSurge: 1 }
+  {{- end }}
+  selector:
+    matchLabels: {{- include "microshop.selector" $ctx | nindent 6 }}
+  template:
+    metadata:
+      labels: {{- include "microshop.labels" $ctx | nindent 8 }}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      terminationGracePeriodSeconds: 30
+      {{- include "microshop.pullSecrets" $root | nindent 6 }}
+      securityContext: {{- include "microshop.podSecurity" (dict "uid" 65532 "gid" 65532) | nindent 8 }}
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels: {{- include "microshop.selector" $ctx | nindent 14 }}
+      {{- if and $svc.database (not $svc.stateful) }}
+      initContainers:
+        # Creates tables and seed data one replica at a time (see docker/init-db.js).
+        # The StatefulSet needs no lock: its pods already start in order.
+        - name: init-db
+          image: {{ $image }}
+          imagePullPolicy: {{ $root.Values.image.pullPolicy }}
+          env:
+            - name: APP_ENTRY
+              value: /opt/microshop/init-db.js
+            {{- include "microshop.serviceEnv" $ctx | nindent 12 }}
+          securityContext: {{- include "microshop.containerSecurity" $root | nindent 12 }}
+          resources: {{- toYaml $root.Values.serviceResources | nindent 12 }}
+          volumeMounts:
+            - { name: secrets, mountPath: /run/secrets, readOnly: true }
+            - { name: tmp, mountPath: /tmp }
+      {{- end }}
+      containers:
+        - name: {{ $name }}
+          image: {{ $image }}
+          imagePullPolicy: {{ $root.Values.image.pullPolicy }}
+          ports:
+            - { name: http, containerPort: {{ $svc.port }} }
+          env: {{- include "microshop.serviceEnv" $ctx | nindent 12 }}
+          securityContext: {{- include "microshop.containerSecurity" $root | nindent 12 }}
+          resources: {{- toYaml $root.Values.serviceResources | nindent 12 }}
+          # The app retries Postgres and Redis for about 30 s each before it listens.
+          startupProbe:
+            tcpSocket: { port: http }
+            periodSeconds: 2
+            failureThreshold: 45
+          # /health also checks Postgres and Redis, so it decides readiness only.
+          # As a liveness probe it would restart every service in a database outage.
+          readinessProbe:
+            httpGet: { path: /health, port: http }
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 3
+          livenessProbe:
+            tcpSocket: { port: http }
+            periodSeconds: 10
+            failureThreshold: 3
+          lifecycle:
+            # The app exits at once on SIGTERM. Wait until traffic has moved away.
+            preStop:
+              sleep: { seconds: 8 }
+          volumeMounts:
+            - { name: secrets, mountPath: /run/secrets, readOnly: true }
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        {{- include "microshop.secretVolume" (dict "root" $root "keys" $svc.secrets) | nindent 8 }}
+        - name: tmp
+          emptyDir: { sizeLimit: 16Mi }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  labels: {{- include "microshop.labels" $ctx | nindent 4 }}
+spec:
+  type: ClusterIP
+  selector: {{- include "microshop.selector" $ctx | nindent 4 }}
+  ports:
+    - { name: http, port: {{ $svc.port }}, targetPort: http }
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ $name }}
+  labels: {{- include "microshop.labels" $ctx | nindent 4 }}
+spec:
+  maxUnavailable: 1
+  unhealthyPodEvictionPolicy: AlwaysAllow
+  selector:
+    matchLabels: {{- include "microshop.selector" $ctx | nindent 6 }}
+{{- if and $root.Values.autoscaling.enabled (not $svc.stateful) }}
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: {{ $name }}
+  labels: {{- include "microshop.labels" $ctx | nindent 4 }}
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: {{ $name }}
+  minReplicas: {{ $svc.replicas }}
+  maxReplicas: {{ $svc.maxReplicas }}
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target: { type: AverageValue, averageValue: {{ $root.Values.autoscaling.targetCPU }} }
+{{- end }}
+{{- end }}

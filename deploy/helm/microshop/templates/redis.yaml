@@ -1,0 +1,80 @@
+{{- $ctx := dict "root" . "name" "redis" }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: redis
+  labels: {{- include "microshop.labels" $ctx | nindent 4 }}
+spec:
+  clusterIP: None
+  selector: {{- include "microshop.selector" $ctx | nindent 4 }}
+  ports:
+    - { name: redis, port: 6379, targetPort: redis }
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: redis
+  labels: {{- include "microshop.labels" $ctx | nindent 4 }}
+spec:
+  serviceName: redis
+  replicas: 1
+  selector:
+    matchLabels: {{- include "microshop.selector" $ctx | nindent 6 }}
+  template:
+    metadata:
+      labels: {{- include "microshop.labels" $ctx | nindent 8 }}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      {{- include "microshop.pullSecrets" . | nindent 6 }}
+      securityContext: {{- include "microshop.podSecurity" (dict "uid" 999 "gid" 1000) | nindent 8 }}
+      containers:
+        - name: redis
+          image: {{ .Values.image.registry }}/microshop-redis:{{ .Values.redis.tag | default .Values.image.tag }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          # The password goes into a config file in memory, so it never shows up
+          # in the process list or in this manifest.
+          command: ["/bin/sh", "-ec"]
+          args:
+            - |
+              umask 077
+              printf 'requirepass %s\ndir /data\nappendonly yes\nsave ""\n' "$(cat /run/secrets/redis_password)" > /tmp/redis.conf
+              exec redis-server /tmp/redis.conf
+          ports:
+            - { name: redis, containerPort: 6379 }
+          securityContext: {{- include "microshop.containerSecurity" . | nindent 12 }}
+          resources: {{- toYaml .Values.redis.resources | nindent 12 }}
+          startupProbe:
+            tcpSocket: { port: redis }
+            periodSeconds: 2
+            failureThreshold: 30
+          readinessProbe:
+            exec:
+              command:
+                - /bin/sh
+                - -c
+                - REDISCLI_AUTH="$(cat /run/secrets/redis_password)" redis-cli ping | grep -q PONG
+            periodSeconds: 5
+            timeoutSeconds: 3
+          livenessProbe:
+            tcpSocket: { port: redis }
+            periodSeconds: 10
+            failureThreshold: 6
+          volumeMounts:
+            - { name: data, mountPath: /data }
+            - { name: secrets, mountPath: /run/secrets, readOnly: true }
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        {{- include "microshop.secretVolume" (dict "root" . "keys" (list "redis_password")) | nindent 8 }}
+        - name: tmp
+          emptyDir: { medium: Memory, sizeLimit: 1Mi }
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: [ReadWriteOnce]
+        {{- with .Values.redis.storageClassName }}
+        storageClassName: {{ . }}
+        {{- end }}
+        resources:
+          requests: { storage: {{ .Values.redis.storage }} }

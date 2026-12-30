@@ -1,0 +1,113 @@
+{{- if .Values.networkPolicy.enabled }}
+{{- $root := . }}
+{{- $services := .Values.services }}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-dns
+spec:
+  podSelector: {}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels: { kubernetes.io/metadata.name: kube-system }
+          podSelector:
+            matchLabels: { k8s-app: kube-dns }
+      ports:
+        - { protocol: UDP, port: 53 }
+        - { protocol: TCP, port: 53 }
+{{- range $name, $svc := $services }}
+{{- /* Who may call this service: every service that lists it under "calls". */ -}}
+{{- $callers := list }}
+{{- range $caller, $c := $services }}
+{{- if has $name $c.calls }}{{ $callers = append $callers $caller }}{{ end }}
+{{- end }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $name }}
+spec:
+  podSelector:
+    matchLabels: {{- include "microshop.selector" (dict "root" $root "name" $name) | nindent 6 }}
+  policyTypes: [Ingress, Egress]
+  {{- if or $callers (and (eq $name "gateway") $root.Values.networkPolicy.gatewayFrom) }}
+  ingress:
+    - from:
+        {{- if eq $name "gateway" }}
+        {{- toYaml $root.Values.networkPolicy.gatewayFrom | nindent 8 }}
+        {{- end }}
+        {{- range $callers }}
+        - podSelector:
+            matchLabels: {{- include "microshop.selector" (dict "root" $root "name" .) | nindent 14 }}
+        {{- end }}
+      ports:
+        - { protocol: TCP, port: {{ $svc.port }} }
+  {{- end }}
+  egress:
+    - to:
+        - podSelector:
+            matchLabels: {{- include "microshop.selector" (dict "root" $root "name" "redis") | nindent 14 }}
+      ports:
+        - { protocol: TCP, port: 6379 }
+    {{- if $svc.database }}
+    - to:
+        - podSelector:
+            matchLabels: {{- include "microshop.selector" (dict "root" $root "name" "postgres") | nindent 14 }}
+      ports:
+        - { protocol: TCP, port: 5432 }
+    {{- end }}
+    {{- range $svc.calls }}
+    - to:
+        - podSelector:
+            matchLabels: {{- include "microshop.selector" (dict "root" $root "name" .) | nindent 14 }}
+      ports:
+        - { protocol: TCP, port: {{ (index $services .).port }} }
+    {{- end }}
+{{- end }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: postgres
+spec:
+  podSelector:
+    matchLabels: {{- include "microshop.selector" (dict "root" $root "name" "postgres") | nindent 6 }}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        {{- range $name, $svc := $services }}
+        {{- if $svc.database }}
+        - podSelector:
+            matchLabels: {{- include "microshop.selector" (dict "root" $root "name" $name) | nindent 14 }}
+        {{- end }}
+        {{- end }}
+      ports:
+        - { protocol: TCP, port: 5432 }
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: redis
+spec:
+  podSelector:
+    matchLabels: {{- include "microshop.selector" (dict "root" $root "name" "redis") | nindent 6 }}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        {{- range $name, $svc := $services }}
+        - podSelector:
+            matchLabels: {{- include "microshop.selector" (dict "root" $root "name" $name) | nindent 14 }}
+        {{- end }}
+      ports:
+        - { protocol: TCP, port: 6379 }
+{{- end }}

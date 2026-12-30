@@ -1,0 +1,5 @@
+checks:
+  addAllBuiltIn: false
+  exclude:
+    # Pods are spread with topologySpreadConstraints instead of anti-affinity.
+    - no-anti-affinity

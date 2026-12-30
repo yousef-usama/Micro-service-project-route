@@ -243,14 +243,26 @@ actionlint
 
 ## 8. Changes to existing files
 
-**`tests/ui.test.js`, one line:**
+**`tests/ui.test.js`, two small fixes.** No assertion was removed or loosened.
 
-```diff
--  await page.fill('input[name=password]', 'admin123');
-+  await page.fill('input[name=password]', process.env.ADMIN_PASSWORD || 'admin123');
-```
+1. The admin password is now generated, and this browser test had the demo password hardcoded, so it would always fail. Without `ADMIN_PASSWORD` it behaves as before. `tests/e2e.test.js` already uses the same pattern.
 
-The admin password is now generated, and this browser test had the demo password hardcoded, so it would always fail. Without `ADMIN_PASSWORD` it behaves as before. `tests/e2e.test.js` already uses the same pattern.
+   ```diff
+   -  await page.fill('input[name=password]', 'admin123');
+   +  await page.fill('input[name=password]', process.env.ADMIN_PASSWORD || 'admin123');
+   ```
+
+2. The page shows "Order placed" before it reloads the product list, and the test read the stock straight after that message. It failed whenever the reload took slightly longer. It now waits for the expected stock, as the same test already did after cancelling an order.
+
+   ```diff
+   -  await page.waitForFunction((n) => {
+   +  await page.waitForFunction(([n, s]) => {
+        const el = [...document.querySelectorAll('.product')].find((p) => p.textContent.includes(n));
+   -    return el && el.querySelector('.stock').textContent;
+   -  }, name);
+   +    return el && parseInt(el.querySelector('.stock').textContent, 10) === s;
+   +  }, [name, before - 2]);
+   ```
 
 **`scripts/*.sh`:** made executable, as the README's commands expect. Contents unchanged.
 

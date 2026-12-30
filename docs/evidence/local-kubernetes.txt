@@ -1,0 +1,56 @@
+NAME                                   READY   STATUS    RESTARTS   AGE
+pod/gateway-7bfbf9f89d-jgxbk           1/1     Running   0          4m24s
+pod/gateway-7bfbf9f89d-mx886           1/1     Running   0          4m9s
+pod/notification-service-0             1/1     Running   0          31s
+pod/notification-service-1             1/1     Running   0          4m9s
+pod/order-service-6475d7c856-jqpnw     1/1     Running   0          4m24s
+pod/order-service-6475d7c856-kl2dh     1/1     Running   0          4m9s
+pod/postgres-0                         1/1     Running   0          38s
+pod/product-service-6b49dd9b66-fm6kt   1/1     Running   0          9s
+pod/product-service-6b49dd9b66-hfqck   1/1     Running   0          9s
+pod/product-service-6b49dd9b66-hvjmc   1/1     Running   0          9s
+pod/redis-0                            1/1     Running   0          38s
+pod/user-service-5897f5dfff-6lxxw      1/1     Running   0          4m9s
+pod/user-service-5897f5dfff-pcz95      1/1     Running   0          4m24s
+
+NAME                                                REFERENCE                  TARGETS         MINPODS   MAXPODS   REPLICAS   AGE
+horizontalpodautoscaler.autoscaling/gateway         Deployment/gateway         cpu: 12m/150m   2         4         2          4m24s
+horizontalpodautoscaler.autoscaling/order-service   Deployment/order-service   cpu: 6m/150m    2         3         2          4m24s
+horizontalpodautoscaler.autoscaling/user-service    Deployment/user-service    cpu: 21m/150m   2         3         2          4m24s
+
+NAME                                                   POD-SELECTOR                                                                       AGE
+networkpolicy.networking.k8s.io/allow-dns              <none>                                                                             4m24s
+networkpolicy.networking.k8s.io/default-deny           <none>                                                                             4m24s
+networkpolicy.networking.k8s.io/gateway                app.kubernetes.io/instance=microshop,app.kubernetes.io/name=gateway                4m24s
+networkpolicy.networking.k8s.io/notification-service   app.kubernetes.io/instance=microshop,app.kubernetes.io/name=notification-service   4m24s
+networkpolicy.networking.k8s.io/order-service          app.kubernetes.io/instance=microshop,app.kubernetes.io/name=order-service          4m24s
+networkpolicy.networking.k8s.io/postgres               app.kubernetes.io/instance=microshop,app.kubernetes.io/name=postgres               4m24s
+networkpolicy.networking.k8s.io/product-service        app.kubernetes.io/instance=microshop,app.kubernetes.io/name=product-service        4m24s
+networkpolicy.networking.k8s.io/redis                  app.kubernetes.io/instance=microshop,app.kubernetes.io/name=redis                  4m24s
+networkpolicy.networking.k8s.io/user-service           app.kubernetes.io/instance=microshop,app.kubernetes.io/name=user-service           4m24s
+PASS gateway -> 1.1.1.1:443 blocked (expected blocked)
+PASS gateway -> notification-service:3004 open (expected open)
+PASS gateway -> order-service:3003 open (expected open)
+PASS gateway -> postgres:5432 blocked (expected blocked)
+PASS gateway -> product-service:3002 open (expected open)
+PASS gateway -> redis:6379 open (expected open)
+PASS gateway -> user-service:3001 open (expected open)
+PASS notification-service -> postgres:5432 open (expected open)
+PASS notification-service -> redis:6379 open (expected open)
+PASS notification-service -> user-service:3001 blocked (expected blocked)
+PASS order-service -> 1.1.1.1:443 blocked (expected blocked)
+PASS order-service -> postgres:5432 open (expected open)
+PASS order-service -> product-service:3002 open (expected open)
+PASS order-service -> user-service:3001 blocked (expected blocked)
+PASS outside pod -> gateway:8080 blocked (expected blocked)
+PASS outside pod -> postgres:5432 blocked (expected blocked)
+PASS outside pod -> product-service:3002 blocked (expected blocked)
+PASS outside pod -> redis:6379 blocked (expected blocked)
+PASS outside pod -> user-service:3001 blocked (expected blocked)
+PASS product-service -> order-service:3003 blocked (expected blocked)
+PASS product-service -> postgres:5432 open (expected open)
+PASS user-service -> gateway:8080 blocked (expected blocked)
+PASS user-service -> postgres:5432 open (expected open)
+PASS user-service -> product-service:3002 blocked (expected blocked)
+PASS user-service -> redis:6379 open (expected open)
+25 of 25 checks passed

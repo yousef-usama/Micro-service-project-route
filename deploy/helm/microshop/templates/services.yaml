@@ -63,11 +63,12 @@ spec:
           env: {{- include "microshop.serviceEnv" $ctx | nindent 12 }}
           securityContext: {{- include "microshop.containerSecurity" $root | nindent 12 }}
           resources: {{- toYaml $root.Values.serviceResources | nindent 12 }}
-          # The app retries Postgres and Redis for about 30 s each before it listens.
+          # The loader waits up to 60 s for Redis, then the app retries Postgres and
+          # Redis for about 30 s each before it listens.
           startupProbe:
             tcpSocket: { port: http }
             periodSeconds: 2
-            failureThreshold: 45
+            failureThreshold: 65
           # /health also checks Postgres and Redis, so it decides readiness only.
           # As a liveness probe it would restart every service in a database outage.
           readinessProbe:

@@ -1,0 +1,51 @@
+[Secret scan (gitleaks)] 🏁  Job succeeded
+[Lint (Dockerfiles, workflows, Kubernetes)] 🏁  Job succeeded
+[Dependency scan (Trivy)] 🏁  Job succeeded
+[Build images] 🏁  Job succeeded
+[Image scan gate (Trivy)] | PASS gateway-amd64: no fixable HIGH/CRITICAL findings
+[Image scan gate (Trivy)] | PASS gateway-arm64: no fixable HIGH/CRITICAL findings
+[Image scan gate (Trivy)] | PASS user-service-amd64: no fixable HIGH/CRITICAL findings
+[Image scan gate (Trivy)] | PASS user-service-arm64: no fixable HIGH/CRITICAL findings
+[Image scan gate (Trivy)] | PASS product-service-amd64: no fixable HIGH/CRITICAL findings
+[Image scan gate (Trivy)] | PASS product-service-arm64: no fixable HIGH/CRITICAL findings
+[Image scan gate (Trivy)] | PASS order-service-amd64: no fixable HIGH/CRITICAL findings
+[Image scan gate (Trivy)] | PASS order-service-arm64: no fixable HIGH/CRITICAL findings
+[Image scan gate (Trivy)] | PASS notification-service-amd64: no fixable HIGH/CRITICAL findings
+[Image scan gate (Trivy)] | PASS notification-service-arm64: no fixable HIGH/CRITICAL findings
+[Image scan gate (Trivy)] | PASS postgres-amd64: no fixable HIGH/CRITICAL findings
+[Image scan gate (Trivy)] | PASS postgres-arm64: no fixable HIGH/CRITICAL findings
+[Image scan gate (Trivy)] | PASS redis-amd64: no fixable HIGH/CRITICAL findings
+[Image scan gate (Trivy)] | PASS redis-arm64: no fixable HIGH/CRITICAL findings
+[Image scan gate (Trivy)] | gate exit code: 10 (10 = rejected for vulnerabilities)
+[Image scan gate (Trivy)] 🏁  Job succeeded
+[Integration tests (Docker Compose)] | ✔ every service reports healthy DB + cache through the gateway (118.338708ms)
+[Integration tests (Docker Compose)] | ✔ gateway serves the frontend (index, assets, SPA fallback) (19.22825ms)
+[Integration tests (Docker Compose)] | ✔ services reject traffic that bypasses the gateway (3.763334ms)
+[Integration tests (Docker Compose)] | ✔ auth is enforced and identity headers cannot be spoofed (9.392708ms)
+[Integration tests (Docker Compose)] | ✔ internal service routes are not reachable from outside (152.387916ms)
+[Integration tests (Docker Compose)] | ✔ register validates input and rejects duplicates (259.463667ms)
+[Integration tests (Docker Compose)] | ✔ login works, wrong password fails (370.094709ms)
+[Integration tests (Docker Compose)] | ✔ /users/me is cached in Redis and invalidated on update (25.034708ms)
+[Integration tests (Docker Compose)] | ✔ admin-only endpoints are protected by role (9.34675ms)
+[Integration tests (Docker Compose)] | ✔ product catalogue is served from Postgres then from Redis (26.166458ms)
+[Integration tests (Docker Compose)] | ✔ admin creates a product; cache is invalidated; customers cannot (50.770292ms)
+[Integration tests (Docker Compose)] | ✔ placing an order reserves stock, persists order, and refreshes caches (106.767958ms)
+[Integration tests (Docker Compose)] | ✔ order validation and insufficient stock (no partial reservation) (43.001375ms)
+[Integration tests (Docker Compose)] | ✔ idempotency key prevents double orders on retry (30.182625ms)
+[Integration tests (Docker Compose)] | ✔ users cannot see each other's orders (156.077042ms)
+[Integration tests (Docker Compose)] | ✔ cancelling an order releases stock back to product-service (21.840917ms)
+[Integration tests (Docker Compose)] | ✔ concurrent orders never oversell (572.869917ms)
+[Integration tests (Docker Compose)] | ✔ events flow through Redis Streams into notifications (40.099083ms)
+[Integration tests (Docker Compose)] | ✔ a user cannot mark someone else's notification as read (129.690875ms)
+[Integration tests (Docker Compose)] | ✔ logout revokes the token immediately (Redis blacklist) (129.69775ms)
+[Integration tests (Docker Compose)] | ✔ gateway applies Redis-backed rate limit headers (5.091375ms)
+[Integration tests (Docker Compose)] | ℹ tests 21
+[Integration tests (Docker Compose)] | ℹ pass 21
+[Integration tests (Docker Compose)] | ℹ fail 0
+[Integration tests (Docker Compose)] | ✔ customer journey: register → shop → order → notifications → cancel → logout (1990.78125ms)
+[Integration tests (Docker Compose)] | ✔ admin journey: add product → visible in shop (516.314375ms)
+[Integration tests (Docker Compose)] | ✔ a wrong password shows an error, no JS errors anywhere (295.243667ms)
+[Integration tests (Docker Compose)] | ℹ tests 3
+[Integration tests (Docker Compose)] | ℹ pass 3
+[Integration tests (Docker Compose)] | ℹ fail 0
+[Integration tests (Docker Compose)] 🏁  Job succeeded

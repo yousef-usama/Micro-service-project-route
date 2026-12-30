@@ -1,1 +1,0 @@
-{"status":"ok","services":{"users":{"db":"up","redis":"up","status":"up"},"products":{"db":"up","redis":"up","status":"up"},"notifications":{"db":"up","redis":"up","consumer":"up","status":"up"},"orders":{"db":"up","redis":"up","status":"up"},"gateway":{"status":"up","redis":"up"}}}

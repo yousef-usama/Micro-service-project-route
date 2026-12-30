@@ -30,6 +30,7 @@ The application code is unchanged. These are the decisions made around it.
 | Distroless Node 24 base image | No shell or package manager, and it runs as a non-root user. |
 | Patched Postgres and Redis images | The official images had fixable HIGH/CRITICAL findings. Ours apply pending fixes and remove `gosu`, which is only needed when starting as root. |
 | Startup loader (`docker/load-secrets.js`) | The services only read environment variables. The loader reads secret files and sets the variables inside its own process, so they never appear in a manifest or in `docker inspect`. |
+| The loader also waits for Redis | If a service's **first** Redis connection attempt fails, the app's client never reconnects after a later outage, and the pod stays unready until it is restarted. We found this by killing Redis in the cluster. Starting the service only once Redis answers avoids it without changing the app. `scripts/test-recovery.sh` checks it. |
 | Helm chart | The same templates serve local and cloud clusters. Only the values differ. |
 | Readiness uses `/health`, liveness uses a TCP check | `/health` also checks Postgres and Redis. As a liveness probe it would restart every service during a database outage. |
 | `init-db` init container (`docker/init-db.js`) | Services create tables and seed products at startup without a lock. This makes replicas do it one at a time, so any replica count is safe on an empty database. |
@@ -114,6 +115,7 @@ minikube -p microshop tunnel                                 # then map microsho
 ```bash
 ./scripts/test-k8s.sh                 # scripts/test.sh through temporary port-forwards
 ./scripts/test-network-policies.sh    # tries real connections between pods
+./scripts/test-recovery.sh            # Redis outage test, interrupts the shop for about a minute
 ```
 
 ### NetworkPolicies
@@ -279,4 +281,4 @@ Nothing under `services/`, `shared/` or `frontend/` was changed.
 
 ## 10. Evidence
 
-See [`docs/evidence`](evidence/).
+Screenshots of every checkpoint: [`docs/evidence`](evidence/README.md).

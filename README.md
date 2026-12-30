@@ -32,17 +32,19 @@ Events on the `events` stream: `user.registered`, `order.created`, `order.cancel
 ## Run with Docker (recommended)
 
 ```bash
-cp .env.example .env        # change secrets for anything non-local
-docker compose up --build
+./scripts/generate-secrets.sh          # random secrets in ./secrets (gitignored)
+docker compose up --build -d --wait
 ```
-Open **http://localhost:8080**. Admin demo account: `admin@shop.local` / `admin123`.
+Open **http://localhost:8080**. Admin account: `admin@shop.local`, password from `cat secrets/admin_password`.
 
-Only the gateway is exposed. To run the tests against the compose stack, also expose Postgres/Redis
-(e.g. a `docker-compose.override.yml` mapping `5432:5432` and `6379:6379`) then:
+Only the gateway is exposed. To run the tests, which also check Postgres, Redis and product-service directly:
 
 ```bash
-./scripts/test.sh
+docker compose -f docker-compose.yml -f docker-compose.test.yml up -d --build --wait
+./scripts/test-stack.sh
 ```
+
+Kubernetes, registry, secrets and pipeline: see **[docs/DOCUMENTATION.md](docs/DOCUMENTATION.md)**.
 
 ## Run without Docker
 
@@ -82,12 +84,17 @@ Needs Node 20+, PostgreSQL 14+ binaries and `redis-server` on the PATH (run as a
 ## Project layout
 
 ```
-docker-compose.yml   infra/postgres/init.sql   .env.example
+docker-compose.yml   docker-compose.test.yml (test-only ports)   .env.example
+docker/              Dockerfiles, secret loader, healthcheck, database initialiser
+deploy/helm/         Helm chart for Kubernetes
+.github/             CI pipeline, CodeQL, Dependabot
+infra/postgres/      init.sql
 frontend/            index.html · app.js · styles.css (vanilla JS, no build step)
-services/<name>/     package.json · Dockerfile · src/index.js · src/lib/ (copied from shared/)
+services/<name>/     package.json · src/index.js · src/lib/ (copied from shared/)
 shared/lib/          log · db · redis (cache + events) · http (app, auth, errors)
-scripts/             run-local.sh · test.sh · sync-shared.sh
+scripts/             generate-secrets · test-stack · test-k8s · run-local · test · sync-shared
 tests/               e2e.test.js · ui.test.js
+docs/                DOCUMENTATION.md and evidence
 ```
 
 Each service ships its own copy of `shared/lib` so it can be built and deployed independently.

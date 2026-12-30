@@ -7,8 +7,10 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 work=$(mktemp -d)
 echo "working copy: $work"
+origin=$(git remote get-url origin)
 git clone --quiet "$PWD" "$work/repo"
 cd "$work/repo"
+git remote set-url origin "$origin" # act reads the repository owner from here
 # --bind: the jobs start containers that mount files from this directory, so its
 # path must be the same inside and outside the act container.
 exec act pull_request -W .github/workflows/ci.yml --bind \

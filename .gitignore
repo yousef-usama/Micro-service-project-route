@@ -1,0 +1,16 @@
+node_modules/
+.local-run/
+# Generated secrets and local overrides: never commit.
+/secrets/
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+# Local tool output
+/artifacts/
+.DS_Store
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan

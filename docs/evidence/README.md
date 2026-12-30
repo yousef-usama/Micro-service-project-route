@@ -1,0 +1,135 @@
+# Evidence
+
+Terminal screenshots show commands running live in a browser-based terminal, with the date and time of each run. App screenshots come from the browser tests.
+
+## Docker
+
+### Strong random secrets are generated and ignored by git
+
+![Strong random secrets are generated and ignored by git](screenshots/docker-01-generate-secrets.png)
+
+### The whole system starts and every container is healthy
+
+![The whole system starts and every container is healthy](screenshots/docker-02-compose-up.png)
+
+### `GET /api/health` returns `ok` for every service
+
+![GET /api/health returns ok for every service](screenshots/docker-03-health.png)
+
+### Only the gateway is reachable
+
+![Only the gateway is reachable](screenshots/docker-04-only-gateway-reachable.png)
+
+### Non-root, read-only, no capabilities, restart policy
+
+![Non-root, read-only, no capabilities, restart policy](screenshots/docker-05-hardening.png)
+
+### Admin login works with the generated password only
+
+![Admin login works with the generated password only](screenshots/docker-06-admin-login.png)
+
+### No secret in container settings, logs or image layers
+
+![No secret in container settings, logs or image layers](screenshots/docker-07-no-secrets-in-images.png)
+
+### `scripts/test.sh` passes
+
+![scripts/test.sh passes](screenshots/docker-08-test-suite.png)
+
+## Kubernetes
+
+### All components run, with 2 replicas per service
+
+![All components run, with 2 replicas per service](screenshots/k8s-01-pods-running.png)
+
+### `GET /api/health` returns `ok` through the Ingress
+
+![GET /api/health returns ok through the Ingress](screenshots/k8s-02-health-through-ingress.png)
+
+### Only the gateway is exposed
+
+![Only the gateway is exposed](screenshots/k8s-03-only-gateway-exposed.png)
+
+### NetworkPolicies, tested with real connections
+
+![NetworkPolicies, tested with real connections](screenshots/k8s-04-network-policies.png)
+
+### Insecure pods are rejected
+
+![Insecure pods are rejected](screenshots/k8s-05-pod-security.png)
+
+### Kubernetes Secret, with no value in the manifests
+
+![Kubernetes Secret, with no value in the manifests](screenshots/k8s-06-secrets.png)
+
+### `scripts/test.sh` passes
+
+![scripts/test.sh passes](screenshots/k8s-07-test-suite.png)
+
+### Three replicas start on an empty database and seed it once
+
+![Three replicas start on an empty database and seed it once](screenshots/k8s-08-first-start.png)
+
+### Recovery from losing Postgres, Redis and a consumer
+
+![Recovery from losing Postgres, Redis and a consumer](screenshots/k8s-09-recovery.png)
+
+### Autoscaling under load
+
+![Autoscaling under load](screenshots/k8s-10-autoscaling.png)
+
+### Gateways survive repeated Redis outages
+
+![Gateways survive repeated Redis outages](screenshots/k8s-11-redis-outage.png)
+
+### The app on Kubernetes, signed in as admin
+
+![The app on Kubernetes, signed in as admin](screenshots/k8s-12-app-on-kubernetes.png)
+
+## Pipeline and security
+
+### The pull request pipeline passes locally under `act`
+
+![The pull request pipeline passes locally under act](screenshots/pipeline-01-act.png)
+
+### No secret in the git history
+
+![No secret in the git history](screenshots/security-01-gitleaks.png)
+
+### Dockerfile, workflow and Kubernetes linters
+
+![Dockerfile, workflow and Kubernetes linters](screenshots/security-02-hadolint-kube.png)
+
+### All seven images pass the vulnerability gate
+
+![All seven images pass the vulnerability gate](screenshots/security-03-trivy-all-images.png)
+
+### Full scan report for one image
+
+![Full scan report for one image](screenshots/security-04-trivy-report.png)
+
+### A known-vulnerable image is rejected
+
+![A known-vulnerable image is rejected](screenshots/security-05-vulnerable-image-rejected.png)
+
+## The app
+
+### Shop
+
+![Shop](screenshots/app-01-shop.png)
+
+### Order placed
+
+![Order placed](screenshots/app-02-order-placed.png)
+
+### Notifications
+
+![Notifications](screenshots/app-03-notifications.png)
+
+### Order cancelled
+
+![Order cancelled](screenshots/app-04-order-cancelled.png)
+
+### Admin page
+
+![Admin page](screenshots/app-05-admin.png)

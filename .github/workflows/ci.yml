@@ -1,0 +1,267 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  REGISTRY: ghcr.io/${{ github.repository_owner }}
+  IMAGE_TAG: ${{ github.sha }}
+  # act's artifact server rejects these artifact actions (nektos/act#6114), so those
+  # steps are skipped when env.ACT is set. Jobs share one folder there instead.
+  IMAGES: gateway user-service product-service order-service notification-service postgres redis
+
+jobs:
+  secret-scan:
+    name: Secret scan (gitleaks)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { fetch-depth: 0, persist-credentials: false }
+      - name: Scan the full git history
+        uses: docker://ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
+        env:
+          GIT_CONFIG_COUNT: "1"
+          GIT_CONFIG_KEY_0: safe.directory
+          GIT_CONFIG_VALUE_0: "*"
+        with:
+          args: git --redact --no-banner --verbose .
+
+  lint:
+    name: Lint (Dockerfiles, workflows, Kubernetes)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - name: Dockerfiles (hadolint)
+        uses: docker://hadolint/hadolint:v2.19.0-alpine@sha256:6b34edd646702f76fa1d1ba443b158ddd34343d4c7dd155af854d07136cf0fef
+        with:
+          entrypoint: /bin/hadolint
+          args: docker/Dockerfile docker/postgres/Dockerfile docker/redis/Dockerfile
+      - name: Workflows and their shell steps (actionlint)
+        uses: docker://rhysd/actionlint:1.7.12@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667
+        with: { args: -color }
+      - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
+      - name: Render the Helm chart
+        run: |
+          helm lint deploy/helm/microshop -f deploy/helm/microshop/values-local.yaml --set image.tag="$IMAGE_TAG"
+          mkdir -p artifacts
+          helm template microshop deploy/helm/microshop -n microshop \
+            -f deploy/helm/microshop/values-local.yaml --set image.tag="$IMAGE_TAG" > artifacts/rendered.yaml
+      - name: Validate against the Kubernetes schemas (kubeconform)
+        uses: docker://ghcr.io/yannh/kubeconform:v0.8.0-alpine@sha256:6b90a5f23d846140ce0194fe050b1995e546eba938f3a6bf10c039dd5e24588f
+        with:
+          entrypoint: /kubeconform
+          args: -strict -summary -kubernetes-version 1.36.0 artifacts/rendered.yaml deploy/namespace.yaml
+      - name: Check Kubernetes best practices (kube-linter)
+        uses: docker://stackrox/kube-linter:v0.8.3@sha256:f2bfce7879206d32f69ab6572c376f916643f54ca291ac38cf7d01ef591ff3f9
+        with: { args: lint --config .kube-linter.yaml artifacts/rendered.yaml }
+
+  dependency-scan:
+    name: Dependency scan (Trivy)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - name: Scan the npm lock files
+        uses: docker://ghcr.io/aquasecurity/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
+        with:
+          args: fs --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 --include-dev-deps .
+
+  build:
+    name: Build images
+    runs-on: ubuntu-24.04
+    needs: [secret-scan, lint, dependency-scan]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+        if: ${{ !env.ACT }}
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Build all images for amd64 and arm64
+        run: ./scripts/ci/build-images.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !env.ACT }}
+        with: { name: images, path: artifacts/images/*.tar, retention-days: 1, compression-level: 0, if-no-files-found: error }
+
+  test:
+    name: Integration tests (Docker Compose)
+    runs-on: ubuntu-24.04
+    needs: build
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 24 }
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: ${{ !env.ACT }}
+        with: { name: images, path: artifacts/images }
+      - name: Install skopeo if the runner lacks it
+        run: command -v skopeo || { sudo apt-get update -qq && sudo apt-get install -y -qq skopeo; }
+      - name: Load the images that were just built
+        run: |
+          arch=$(docker version --format '{{.Server.Arch}}')
+          for name in $IMAGES; do
+            ./scripts/ci/extract-image.sh "$name" "$arch" "artifacts/$name.tar" "$REGISTRY/microshop-$name:$IMAGE_TAG"
+            docker load -q -i "artifacts/$name.tar"
+          done
+      - name: Start the normal stack and check that only the gateway is published
+        run: |
+          ./scripts/generate-secrets.sh
+          docker compose up -d --no-build --wait
+          docker compose ps --format '{{.Service}} {{.Status}} {{.Ports}}'
+          published=$(docker compose ps --format '{{.Service}} {{.Ports}}' | grep -- '->' | cut -d' ' -f1)
+          test "$published" = gateway
+          docker compose down -v
+      - name: Install the test dependencies
+        working-directory: tests
+        run: |
+          npm ci --no-audit --no-fund
+          npm install --no-save --no-audit --no-fund playwright@1.66.1
+          npx playwright install --with-deps chromium
+      - name: Run scripts/test.sh against the running stack
+        env:
+          SCREENSHOT_DIR: ${{ github.workspace }}/artifacts/ui
+        run: |
+          mkdir -p "$SCREENSHOT_DIR"
+          docker compose -f docker-compose.yml -f docker-compose.test.yml up -d --no-build --wait
+          curl -fsS http://localhost:8080/api/health | tee artifacts/ui/health.json
+          ./scripts/test-stack.sh
+      - name: Container logs
+        if: failure()
+        run: docker compose logs --no-color --tail 200
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ always() && !env.ACT }}
+        with: { name: test-evidence, path: artifacts/ui, if-no-files-found: ignore }
+      - name: Stop the stack
+        if: always()
+        run: docker compose -f docker-compose.yml -f docker-compose.test.yml down -v
+
+  scan:
+    name: Image scan gate (Trivy)
+    runs-on: ubuntu-24.04
+    needs: build
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: ${{ !env.ACT }}
+        with: { name: images, path: artifacts/images }
+      - name: Install skopeo if the runner lacks it
+        run: command -v skopeo || { sudo apt-get update -qq && sudo apt-get install -y -qq skopeo; }
+      - name: Fail on fixable HIGH/CRITICAL vulnerabilities
+        run: |
+          failed=0
+          for name in $IMAGES; do
+            for arch in amd64 arm64; do
+              ./scripts/ci/extract-image.sh "$name" "$arch" artifacts/scan.tar "$name:$arch"
+              ./scripts/ci/scan-image.sh artifacts/scan.tar "$name-$arch" || failed=1
+              rm -f artifacts/scan.tar
+            done
+          done
+          exit "$failed"
+      - name: Self-test, the gate must reject a known-vulnerable image
+        run: |
+          skopeo copy --quiet --override-os linux --override-arch amd64 \
+            docker://docker.io/library/node@sha256:a1f9d027912b58a7c75be7716c97cfbc6d3099f3a97ed84aa490be9dee20e787 \
+            docker-archive:artifacts/vulnerable.tar:known-vulnerable:test
+          code=0
+          ./scripts/ci/scan-image.sh artifacts/vulnerable.tar known-vulnerable >/dev/null || code=$?
+          echo "gate exit code: $code (10 = rejected for vulnerabilities)"
+          test "$code" -eq 10
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ always() && !env.ACT }}
+        with: { name: scan-reports, path: artifacts/reports, if-no-files-found: ignore }
+
+  push:
+    name: Push, sign and attest
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    needs: [test, scan]
+    permissions:
+      contents: read
+      packages: write
+      id-token: write # keyless signing
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: images, path: artifacts/images }
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+      - name: Push the scanned files, then sign them and attach an SBOM
+        run: |
+          mkdir -p artifacts/sbom
+          for name in $IMAGES; do
+            image="$REGISTRY/microshop-$name"
+            skopeo copy --quiet --all --authfile "$HOME/.docker/config.json" --digestfile artifacts/digest \
+              "oci-archive:artifacts/images/$name.tar" "docker://$image:$IMAGE_TAG"
+            digest=$(cat artifacts/digest)
+            ./scripts/ci/extract-image.sh "$name" amd64 artifacts/sbom.tar "$name:sbom"
+            docker run --rm -v "$PWD:$PWD" -w "$PWD" \
+              ghcr.io/aquasecurity/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36 \
+              image --quiet --input artifacts/sbom.tar --format cyclonedx > "artifacts/sbom/$name.cdx.json"
+            rm -f artifacts/sbom.tar
+            cosign sign --yes "$image@$digest"
+            cosign attest --yes --type cyclonedx --predicate "artifacts/sbom/$name.cdx.json" "$image@$digest"
+            echo "- \`$image:$IMAGE_TAG\` (\`$digest\`)" >> "$GITHUB_STEP_SUMMARY"
+          done
+      - name: Check that the images are private
+        run: |
+          for name in $IMAGES; do
+            if skopeo inspect --no-creds "docker://$REGISTRY/microshop-$name:$IMAGE_TAG" >/dev/null 2>&1; then
+              echo "::error::microshop-$name can be pulled without logging in"
+              exit 1
+            fi
+          done
+          echo "anonymous pulls are refused for every image"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: sbom, path: artifacts/sbom }
+
+  deploy:
+    name: Deploy to Kubernetes (kind)
+    runs-on: ubuntu-24.04
+    needs: push
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: helm/kind-action@ea822c7bf1874f08e5a491df991c228edffc3376 # v1.15.2
+        with: { cluster_name: microshop }
+      - name: Create the secrets, including the image pull secret
+        env:
+          GHCR_USER: ${{ github.actor }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          token_file=$(mktemp)
+          printf '%s' "$GHCR_TOKEN" > "$token_file"
+          GHCR_TOKEN_FILE=$token_file ./scripts/generate-secrets.sh --k8s
+      - name: Install the chart from the private registry
+        run: |
+          helm install microshop deploy/helm/microshop -n microshop \
+            --set image.tag="$IMAGE_TAG" --set autoscaling.enabled=false --wait --timeout 8m
+          kubectl -n microshop get pods -o wide
+      - name: Run scripts/test.sh against the cluster
+        run: |
+          (cd tests && npm ci --no-audit --no-fund)
+          ./scripts/test-k8s.sh
+      - name: Diagnostics
+        if: failure()
+        run: |
+          kubectl -n microshop get pods,events
+          kubectl -n microshop logs -l app.kubernetes.io/part-of=microshop --all-containers --prefix --tail 50

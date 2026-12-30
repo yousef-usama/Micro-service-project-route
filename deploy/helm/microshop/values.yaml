@@ -1,0 +1,89 @@
+# Defaults shared by every environment. No secret values belong in this file.
+image:
+  registry: ghcr.io/yousef-usama
+  # Git commit SHA. Set per environment; the chart refuses to render without it.
+  tag: ""
+  pullPolicy: IfNotPresent
+  pullSecret: ghcr-pull
+
+# Kubernetes Secret with: db_password redis_password jwt_secret internal_token admin_password
+secretName: microshop-secrets
+
+adminEmail: admin@shop.local
+
+services:
+  gateway:
+    port: 8080
+    replicas: 2
+    maxReplicas: 4
+    secrets: [redis_password, jwt_secret, internal_token]
+    calls: [user-service, product-service, order-service, notification-service]
+  user-service:
+    port: 3001
+    replicas: 2
+    maxReplicas: 3
+    database: users_db
+    secrets: [db_password, redis_password, jwt_secret, internal_token, admin_password]
+    calls: []
+  product-service:
+    port: 3002
+    replicas: 2
+    maxReplicas: 3
+    database: products_db
+    secrets: [db_password, redis_password, internal_token]
+    calls: []
+  order-service:
+    port: 3003
+    replicas: 2
+    maxReplicas: 3
+    database: orders_db
+    secrets: [db_password, redis_password, internal_token]
+    calls: [product-service]
+  notification-service:
+    port: 3004
+    replicas: 2
+    # StatefulSet: the Redis consumer name is "<hostname>-<pid>", so a stable pod
+    # name lets a replaced pod recover events it had not acknowledged.
+    stateful: true
+    database: notifications_db
+    secrets: [db_password, redis_password, internal_token]
+    calls: []
+
+serviceResources:
+  requests: { cpu: 25m, memory: 80Mi }
+  limits: { cpu: 500m, memory: 192Mi }
+
+autoscaling:
+  enabled: true
+  # Absolute value, because CPU requests are deliberately small.
+  targetCPU: 150m
+
+postgres:
+  # Defaults to image.tag. Pin it in production so app releases do not restart it.
+  tag: ""
+  storage: 5Gi
+  storageClassName: ""
+  resources:
+    requests: { cpu: 100m, memory: 192Mi }
+    limits: { cpu: "1", memory: 512Mi }
+
+redis:
+  # Defaults to image.tag. Pin it in production so app releases do not restart it.
+  tag: ""
+  storage: 1Gi
+  storageClassName: ""
+  resources:
+    requests: { cpu: 50m, memory: 32Mi }
+    limits: { cpu: 500m, memory: 192Mi }
+
+ingress:
+  enabled: false
+  className: ""
+  host: ""
+  annotations: {}
+  tls: []
+
+networkPolicy:
+  enabled: true
+  # NetworkPolicy peers allowed to reach the gateway (the ingress only).
+  gatewayFrom: []

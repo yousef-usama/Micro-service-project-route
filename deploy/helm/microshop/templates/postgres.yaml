@@ -1,0 +1,98 @@
+{{- $ctx := dict "root" . "name" "postgres" }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: postgres-init
+  labels: {{- include "microshop.labels" $ctx | nindent 4 }}
+data:
+  # Same databases as infra/postgres/init.sql. Runs only on an empty volume.
+  init.sql: |
+    {{- range $name, $svc := .Values.services }}
+    {{- with $svc.database }}
+    CREATE DATABASE {{ . }};
+    {{- end }}
+    {{- end }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+  labels: {{- include "microshop.labels" $ctx | nindent 4 }}
+spec:
+  clusterIP: None
+  selector: {{- include "microshop.selector" $ctx | nindent 4 }}
+  ports:
+    - { name: postgres, port: 5432, targetPort: postgres }
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: postgres
+  labels: {{- include "microshop.labels" $ctx | nindent 4 }}
+spec:
+  serviceName: postgres
+  replicas: 1
+  selector:
+    matchLabels: {{- include "microshop.selector" $ctx | nindent 6 }}
+  template:
+    metadata:
+      labels: {{- include "microshop.labels" $ctx | nindent 8 }}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      terminationGracePeriodSeconds: 60
+      {{- include "microshop.pullSecrets" . | nindent 6 }}
+      securityContext: {{- include "microshop.podSecurity" (dict "uid" 70 "gid" 70) | nindent 8 }}
+      containers:
+        - name: postgres
+          image: {{ .Values.image.registry }}/microshop-postgres:{{ .Values.postgres.tag | default .Values.image.tag }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports:
+            - { name: postgres, containerPort: 5432 }
+          env:
+            - { name: POSTGRES_USER, value: app }
+            - { name: POSTGRES_PASSWORD_FILE, value: /run/secrets/db_password }
+          securityContext: {{- include "microshop.containerSecurity" . | nindent 12 }}
+          resources: {{- toYaml .Values.postgres.resources | nindent 12 }}
+          # Over TCP: during first-time setup Postgres listens only on its local
+          # socket, so these probes cannot pass before init.sql has finished.
+          startupProbe:
+            tcpSocket: { port: postgres }
+            periodSeconds: 3
+            failureThreshold: 60
+          readinessProbe:
+            exec:
+              command: [pg_isready, -h, 127.0.0.1, -U, app, -d, postgres]
+            periodSeconds: 5
+            timeoutSeconds: 3
+          livenessProbe:
+            tcpSocket: { port: postgres }
+            periodSeconds: 10
+            failureThreshold: 6
+          volumeMounts:
+            - { name: data, mountPath: /var/lib/postgresql }
+            - { name: init, mountPath: /docker-entrypoint-initdb.d, readOnly: true }
+            - { name: secrets, mountPath: /run/secrets, readOnly: true }
+            - { name: run, mountPath: /var/run/postgresql }
+            - { name: tmp, mountPath: /tmp }
+            - { name: shm, mountPath: /dev/shm }
+      volumes:
+        {{- include "microshop.secretVolume" (dict "root" . "keys" (list "db_password")) | nindent 8 }}
+        - name: init
+          configMap: { name: postgres-init }
+        - name: run
+          emptyDir: { sizeLimit: 1Mi }
+        - name: tmp
+          emptyDir: { sizeLimit: 64Mi }
+        - name: shm
+          emptyDir: { medium: Memory, sizeLimit: 128Mi }
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: [ReadWriteOnce]
+        {{- with .Values.postgres.storageClassName }}
+        storageClassName: {{ . }}
+        {{- end }}
+        resources:
+          requests: { storage: {{ .Values.postgres.storage }} }

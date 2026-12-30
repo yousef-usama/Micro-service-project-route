@@ -1,0 +1,9 @@
+# Kubernetes rejects any pod here that does not meet the "restricted" standard.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: microshop
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/warn: restricted
+    pod-security.kubernetes.io/audit: restricted

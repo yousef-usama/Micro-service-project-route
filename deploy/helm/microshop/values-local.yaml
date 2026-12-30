@@ -1,0 +1,13 @@
+# minikube: NGINX ingress addon, or port-forward.
+ingress:
+  enabled: true
+  className: nginx
+  host: microshop.local
+networkPolicy:
+  gatewayFrom:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: ingress-nginx
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/component: controller

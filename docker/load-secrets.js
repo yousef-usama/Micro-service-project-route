@@ -22,7 +22,7 @@ function readSecret(name) {
 
 function requireSecret(name) {
   const value = readSecret(name);
-  if (!value) throw new Error(`secret file "${name}" is missing from ${DIR}`);
+  if (!value) throw new Error(`secret file "${name}" is missing`);
   return value;
 }
 
@@ -54,7 +54,7 @@ function redisAnswers(host, port, password) {
 async function waitForRedis(host, port, password) {
   const deadline = Date.now() + 60_000;
   while (!(await redisAnswers(host, port, password))) {
-    if (Date.now() > deadline) throw new Error(`redis at ${host}:${port} did not answer within 60 seconds`);
+    if (Date.now() > deadline) throw new Error('redis did not answer within 60 seconds');
     await new Promise((resolve) => setTimeout(resolve, 500));
   }
 }

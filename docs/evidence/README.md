@@ -204,11 +204,11 @@ The first three checks run without an AWS account. The account ID is hidden in t
 
 ![The production environment needs approval and allows only main](screenshots/terraform-05-environment.png)
 
-### The production plan, and a refused apply
+### The production plan
 
-`apply` makes a new plan and stops, because its counts are not the approved ones.
+The ID in the first line identifies this exact plan. The apply workflow accepts no other.
 
-![The production plan, and a refused apply](screenshots/terraform-06-plan.png)
+![The production plan](screenshots/terraform-06-plan.png)
 
 ## The app
 

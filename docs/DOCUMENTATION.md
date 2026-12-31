@@ -373,10 +373,10 @@ Each Checkov exception is written next to its resource with the reason. Mocked t
 
 `.github/workflows/terraform-apply.yml` is started by hand from `main` and waits for approval.
 
-1. Run it with the action `plan`. The run's summary lists every change and the counts, such as `50/0/0` (add/change/destroy).
-2. Run it with the action `apply` and those counts. It makes a new plan and applies nothing if the counts are different.
+1. Run it with the action `plan`. The run's summary lists every change and a plan ID, such as `50/0/0-0123456789ab`: the add/change/destroy counts and a hash of all planned values.
+2. Run it with the action `apply` and that ID. It makes a new plan and applies nothing if the ID is different. The ID does not cover the private values from GitHub Secrets: the account, the administrator and the allowed addresses.
 
-The logs are public, so they show only resource names and counts. Account IDs and IP addresses are hidden in error messages.
+The logs are public, so they show only resource names and counts. Account IDs and IP addresses are hidden in error messages. The script logs in to AWS itself, because the official login action prints an ID from which the account ID can be decoded.
 
 ## 12. Evidence
 

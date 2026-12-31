@@ -1,6 +1,6 @@
 # Changes the production infrastructure. Started by hand, from main only, and waits
 # for approval in the production environment before it gets AWS access.
-# Use the counts from the plan you reviewed: a different plan is not applied.
+# Use the ID of the plan you reviewed: a different plan is not applied.
 name: Terraform apply
 
 on:
@@ -11,8 +11,8 @@ on:
         type: choice
         options: [plan, apply]
         default: plan
-      counts:
-        description: "For apply: the approved add/change/destroy counts, such as 50/0/0"
+      plan_id:
+        description: "For apply: the ID of the plan you reviewed, such as 50/0/0-0123456789ab"
         type: string
 
 permissions:
@@ -36,15 +36,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
         with: { terraform_version: 1.15.4, terraform_wrapper: false }
-      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
-        with:
-          role-to-assume: ${{ secrets.AWS_APPLY_ROLE_ARN }}
-          aws-region: eu-north-1
-          mask-aws-account-id: true
-      - run: ./scripts/ci/terraform-live.sh "$ACTION" "$COUNTS"
+      - run: ./scripts/ci/terraform-live.sh "$ACTION" "$PLAN_ID"
         env:
           ACTION: ${{ inputs.action }}
-          COUNTS: ${{ inputs.counts }}
+          PLAN_ID: ${{ inputs.plan_id }}
+          AWS_REGION: eu-north-1
+          AWS_ROLE_ARN: ${{ secrets.AWS_APPLY_ROLE_ARN }}
           TF_STATE_BUCKET: ${{ secrets.TF_STATE_BUCKET }}
           TF_VAR_admin_principal_arn: ${{ secrets.TF_ADMIN_PRINCIPAL_ARN }}
           TF_VAR_api_allowed_cidrs: ${{ secrets.TF_API_ALLOWED_CIDRS }}

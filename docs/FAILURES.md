@@ -288,6 +288,7 @@ CodeRabbit reviews each pull request. These are all its findings so far. Each wa
 | The browser tests failed in the first test run on EKS | Playwright's own browser was missing on the laptop | Run again with the installed Chrome (`PW_CHANNEL=chrome`): all 24 tests passed |
 | The load balancer was not created for several minutes after the certificate was ready | Its controller waits longer after every failed attempt, and had failed while there was no certificate | Restarted the controller. It would also have tried again by itself |
 | The live address could not be found from the laptop for a while | It was looked up before the DNS record existed, and DNS servers remember "not found" | Tested with a direct lookup, which passed. The old answers expire by themselves |
+| `helm install` failed on a new minikube cluster (`failed calling webhook "validate.nginx.ingress.kubernetes.io"`) | The ingress controller was still starting. Found by following the instructions from zero in a fresh clone | The instructions now wait for the controller |
 
 ## A failure on purpose
 

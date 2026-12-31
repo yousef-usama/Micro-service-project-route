@@ -90,7 +90,10 @@ Needs `kubectl`, `helm` and a cluster **whose network plugin enforces NetworkPol
 ```bash
 minikube start -p microshop --cni=calico --memory=3200 --kubernetes-version=v1.36.0 \
   --addons=ingress,metrics-server
+kubectl -n ingress-nginx rollout status deployment/ingress-nginx-controller --timeout=5m
 ```
+
+The second command waits for the ingress controller. Without it, the installation can fail.
 
 **1. Create the namespace and secrets.** The token file holds a GitHub token with only `read:packages`.
 

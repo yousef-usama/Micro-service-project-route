@@ -1,6 +1,6 @@
 # Failures and fixes
 
-What went wrong while building this project, why, and how it was fixed. The failures in the screenshots are real, not staged. Two of the screenshots show output that was saved at the time, and say so. Times are UTC unless a screenshot shows the terminal's local time (UTC+2).
+What went wrong while building this project, why, and how it was fixed. The failures in the screenshots are real, not staged. Some screenshots show output that was saved at the time or a failure repeated in a copy, and say so. The end of the page lists [every review finding](#review-findings) and the [smaller problems](#smaller-problems). Times are UTC unless a screenshot shows the terminal's local time (UTC+2).
 
 | # | Failure | Found by | Cause known? |
 |---|---|---|---|
@@ -16,6 +16,10 @@ What went wrong while building this project, why, and how it was fixed. The fail
 | 10 | [Argo CD does not apply the fix](#10-argo-cd-does-not-apply-the-fix) | GitOps rehearsal | Yes |
 | 11 | [Notification service stays broken after a rollback](#11-notification-service-stays-broken-after-a-rollback) | Rollback test | Yes |
 | 12 | [The product-service image becomes public](#12-the-product-service-image-becomes-public) | Pipeline privacy check | No |
+| 13 | [The fix for failure 11 could lose notifications](#13-the-fix-for-failure-11-could-lose-notifications) | Code review | Yes |
+| 14 | [Checkov checks less without a warning](#14-checkov-checks-less-without-a-warning) | Local Checkov run | Yes |
+| 15 | [A public log reveals the AWS account number](#15-a-public-log-reveals-the-aws-account-number) | Manual log check | Yes |
+| 16 | [Apply could run a plan nobody reviewed](#16-apply-could-run-a-plan-nobody-reviewed) | Code review | Yes |
 
 ## 1. Official Postgres and Redis images fail the vulnerability gate
 
@@ -185,6 +189,84 @@ After the fix, every pod is back on the good release:
 One of the seven images is public, so the push job failed and the deployment was skipped:
 
 ![One of the seven images is public](evidence/screenshots/failure-12-product-service-public.png)
+
+## 13. The fix for failure 11 could lose notifications
+
+**Where:** Review of [pull request 8](https://github.com/yousef-usama/Micro-service-project-route/pull/8), 31 December, before it was merged
+
+- **What happened:** The first fix for failure 11 also ran `notification-service` once in an init container, to create its table. That second copy read real events under another consumer name.
+- **Cause:** The service recovers only the unfinished events of its own consumer name. If the init container had stopped in the middle of an event, that notification would have been lost.
+- **Fix:** The init container was removed. Two pods that start together on a missing table were tested three times without an error. In a second test, 30 events were sent while both pods were being force-deleted, and all 30 became notifications.
+
+![The review finding](evidence/screenshots/failure-13-review-consumer.png)
+
+## 14. Checkov checks less without a warning
+
+**Where:** Local run for [pull request 9](https://github.com/yousef-usama/Micro-service-project-route/pull/9), 31 December
+
+- **What happened:** After a small change to one policy, Checkov passed 60 checks instead of 89. It also reported two failures in code that had not changed.
+- **Cause:** The change used Terraform's `templatefile()`. Checkov cannot evaluate it, and then no longer knows the values passed to the modules.
+- **Fix:** The policy uses `replace(file(...))` instead, with a comment that explains why. Without the two false failures, the missing checks would have been easy to overlook. The same kind of problem came up earlier: Checkov only counts a file it cannot read, so `scripts/ci/terraform.sh` now fails on that.
+
+The problem repeated in a copy, followed by the real code with 89 passed checks:
+
+![Checkov passes 60 checks with templatefile, and 89 without it](evidence/screenshots/failure-14-checkov-skips.png)
+
+## 15. A public log reveals the AWS account number
+
+**Where:** First plan job of [pull request 10](https://github.com/yousef-usama/Micro-service-project-route/pull/10), 31 December
+
+- **What happened:** The log did not contain the account number, but AWS's official login action printed the unique ID of the role. The account number can be decoded from that ID. No password or key was exposed.
+- **Cause:** The action always prints this line. Its option `mask-aws-account-id` hides only the number itself.
+- **Fix:** `scripts/ci/terraform-live.sh` logs in without the action and prints no ID. It also hides such IDs in error messages. The log of that run was deleted.
+
+The action's output, with masking switched on:
+
+![The login action prints the role's ID (saved output, ID hidden)](evidence/screenshots/failure-15-account-id-log.png)
+
+## 16. Apply could run a plan nobody reviewed
+
+**Where:** Review of [pull request 10](https://github.com/yousef-usama/Micro-service-project-route/pull/10), 31 December, before the workflow was ever used
+
+- **What happened:** The apply workflow made a new plan and compared only the number of changes with the reviewed plan. A changed permission would still have been `50/0/0`.
+- **Cause:** The counts say how much changes, not what changes.
+- **Fix:** Each plan now has an ID with a hash of all planned values, and `apply` accepts only the reviewed ID. In a test, changing one value gave a different ID with the same counts.
+
+![The review finding](evidence/screenshots/failure-16-review-apply.png)
+
+## Review findings
+
+CodeRabbit reviews each pull request. These are all its findings so far. Each was checked against the code first.
+
+| Pull request | Finding | Result |
+|---|---|---|
+| [8](https://github.com/yousef-usama/Micro-service-project-route/pull/8) | The notification consumer also ran during database setup | Fixed, see [no. 13](#13-the-fix-for-failure-11-could-lose-notifications) |
+| 8 | The default Argo CD environment, `prod`, has no values file yet | Documented. The file comes with the AWS cluster |
+| 8 | The changed StatefulSet setting cannot be applied to an existing installation | Documented in [no. 11](#11-notification-service-stays-broken-after-a-rollback) |
+| 8 | "Buying customers" could exceed 100%, because buyers included the admin and customers did not | Fixed: the panel now uses all accounts |
+| 8 | Products with the same name were added together in the metrics | Fixed: grouped by product ID |
+| 8 | The demo order script crashed without products | Fixed: it stops with a clear message |
+| 8 | The demo order script printed the requested number of buyers, not the actual one | Fixed |
+| [9](https://github.com/yousef-usama/Micro-service-project-route/pull/9) | The pipeline's role could add resources to another project's network | Fixed for all five actions that allow it |
+| 9 | The pipeline's role could write secret values | Partly fixed: it can no longer change an existing secret's value. AWS cannot stop it from creating a secret with a value |
+| 9 | The load balancer controller could change any security group in the account | Fixed: only in this project's network, or groups with the controller's own tag |
+| 9 | The certificate controller could change other certificates | Partly fixed: limited to this project's tag. AWS cannot stop it from adding that tag to an existing certificate |
+| 9 | The DNS controller could change the ownership records of hosts such as `other-shop` | Fixed: exact names instead of a wildcard |
+| 9 | The rest of the load balancer controller's policy is not limited to one cluster | Not changed. It is the upstream policy, and no load balancer was found in the other project's deployment files |
+| 9 | The tests accepted some wrong permissions (two findings) | Fixed: they check exact values. Nine deliberate mistakes were all caught |
+| 9 | The documentation described the pipeline roles as already in use | Fixed |
+| [10](https://github.com/yousef-usama/Micro-service-project-route/pull/10) | Apply compared only the number of changes | Fixed, see [no. 16](#16-apply-could-run-a-plan-nobody-reviewed) |
+| 10 | One error message skipped the filter for private values | Fixed |
+
+## Smaller problems
+
+| Problem | Cause | Fix |
+|---|---|---|
+| The Terraform tests failed under `act` on an Apple Silicon Mac | The lock file had no checksum for the AWS provider on Linux ARM | Checksum added |
+| Lock files of the Terraform modules were committed to the wrong pull request | Its branch did not ignore them yet | Removed before the merge |
+| A test run on Kubernetes failed completely within milliseconds | An earlier port-forward was still closing on the same port | Run again with the port free: all 24 tests passed |
+| Prometheus disappeared right after it was installed again on minikube | The old object was still being deleted, and the new one was removed with it | Installed again after the deletion had finished |
+| One of three plans started at the same time failed | Only one plan can hold the state lock. This is the protection working | Plans run one at a time |
 
 ## A failure on purpose
 

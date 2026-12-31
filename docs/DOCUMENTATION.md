@@ -216,7 +216,7 @@ CodeQL runs separately.
 | Integration tests | Starts Compose, checks that only the gateway is published, runs `scripts/test.sh` including browser tests |
 | Image scan gate | Trivy on every image and platform. Fails on fixable HIGH/CRITICAL findings. |
 | Push | Pushes **the same files** that were tested and scanned, signs them with cosign and attaches an SBOM |
-| Deploy | Creates a temporary Kubernetes cluster, pulls the private images with an `imagePullSecret`, installs the chart and runs the tests |
+| Deploy | Creates a temporary Kubernetes cluster, pulls the private images with an `imagePullSecret`, installs the chart and runs `scripts/test.sh` including browser tests |
 
 - **Proof that the gate works:** every run also scans a known-vulnerable image and fails unless the gate rejects it.
 - **Credentials:** the only one used is the built-in `GITHUB_TOKEN`. Test secrets are generated per run.

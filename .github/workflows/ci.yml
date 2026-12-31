@@ -248,10 +248,16 @@ jobs:
           helm install microshop deploy/helm/microshop -n microshop \
             --set image.tag="$IMAGE_TAG" --set autoscaling.enabled=false --wait --timeout 8m
           kubectl -n microshop get pods -o wide
-      - name: Run scripts/test.sh against the cluster
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 24 }
+      - name: Install the test dependencies
+        working-directory: tests
         run: |
-          (cd tests && npm ci --no-audit --no-fund)
-          ./scripts/test-k8s.sh
+          npm ci --no-audit --no-fund
+          npm install --no-save --no-audit --no-fund playwright@1.66.1
+          npx playwright install --with-deps chromium
+      - name: Run scripts/test.sh against the cluster
+        run: ./scripts/test-k8s.sh
       - name: Diagnostics
         if: failure()
         run: |

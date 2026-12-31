@@ -15,6 +15,7 @@ Live on AWS EKS for a few days from 2026-12-31: <https://shop.yousef-usama-cloud
 - [11. AWS infrastructure](#11-aws-infrastructure)
 - [12. Running on EKS](#12-running-on-eks)
 - [13. Evidence](#13-evidence)
+- [14. Use of AI](#14-use-of-ai)
 
 ## 1. Architecture and design decisions
 
@@ -27,7 +28,7 @@ Browser ───────► gateway :8080 ──┬─► user-service :300
                  all five services ─► Redis :6379 (cache, rate limits, event stream)
 ```
 
-The application code is unchanged. These are the decisions made around it.
+The services' code is unchanged. These are the decisions made around it.
 
 | Decision | Why |
 |---|---|
@@ -281,9 +282,11 @@ actionlint
 
 **`scripts/*.sh`:** made executable, as the README's commands expect. Contents unchanged.
 
-**`README.md`:** the Docker section now uses generated secrets instead of the demo password.
+**`README.md`:** an overview at the top, and the Docker section uses generated secrets instead of the demo password.
 
-Nothing under `services/`, `shared/` or `frontend/` was changed.
+**`frontend/index.html`, one line of text:** the login page showed the demo password `admin123`, which no longer works because the password is generated. It now says that the password is set during installation.
+
+Nothing under `services/` or `shared/` was changed, and no behaviour in `frontend/`.
 
 ## 9. Known limits
 
@@ -429,3 +432,11 @@ This deletes the cluster and all shop data. Terraform does not know the load bal
 Screenshots of every checkpoint: [`docs/evidence`](evidence/README.md).
 
 What failed along the way, with screenshots, causes and fixes: [`docs/FAILURES.md`](FAILURES.md).
+
+## 14. Use of AI
+
+I used Claude Code heavily. It wrote most of the configuration, scripts, tests and documentation in this fork. Its commits name it as co-author.
+
+What I decided: the EKS and Argo CD design, the AWS services, the budget, separate Terraform state with S3 locking, and the rules it had to follow: test everything locally first, never expose account details, and document every failure. I approved each merge into `main` and the creation of the AWS environment.
+
+The work was checked with the tests, scans, automated code reviews and screenshots in this repository, not only by reading it.

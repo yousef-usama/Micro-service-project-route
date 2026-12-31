@@ -230,7 +230,8 @@ The action's output, with masking switched on:
 
 - **What happened:** The apply workflow made a new plan and compared only the number of changes with the reviewed plan. A changed permission would still have been `50/0/0`.
 - **Cause:** The counts say how much changes, not what changes.
-- **Fix:** Each plan now has an ID with a hash of all planned values, and `apply` accepts only the reviewed ID. In a test, changing one value gave a different ID with the same counts.
+- **Fix:** Each plan now has an ID with a hash of the planned values, and `apply` accepts only the reviewed ID. In a test, changing one value gave a different ID with the same counts.
+- **What remains:** The ID leaves out the account, the administrator and the addresses that may reach the Kubernetes API, because it is public and they could be guessed from it. These values come from GitHub Secrets. If one of them changes, the ID stays the same.
 
 ![The review finding](evidence/screenshots/failure-16-review-apply.png)
 
@@ -255,8 +256,10 @@ CodeRabbit reviews each pull request. These are all its findings so far. Each wa
 | 9 | The rest of the load balancer controller's policy is not limited to one cluster | Not changed. It is the upstream policy, and no load balancer was found in the other project's deployment files |
 | 9 | The tests accepted some wrong permissions (two findings) | Fixed: they check exact values. Nine deliberate mistakes were all caught |
 | 9 | The documentation described the pipeline roles as already in use | Fixed |
-| [10](https://github.com/yousef-usama/Micro-service-project-route/pull/10) | Apply compared only the number of changes | Fixed, see [no. 16](#16-apply-could-run-a-plan-nobody-reviewed) |
+| [10](https://github.com/yousef-usama/Micro-service-project-route/pull/10) | Apply compared only the number of changes | Mostly fixed: private values are not covered, see [no. 16](#16-apply-could-run-a-plan-nobody-reviewed) |
 | 10 | One error message skipped the filter for private values | Fixed |
+| 10 | A cancelled plan job could leave the state locked | Fixed: a plan that is only shown takes no lock |
+| 10 | This page did not say what the plan ID leaves out | Fixed |
 
 ## Smaller problems
 
@@ -266,7 +269,7 @@ CodeRabbit reviews each pull request. These are all its findings so far. Each wa
 | Lock files of the Terraform modules were committed to the wrong pull request | Its branch did not ignore them yet | Removed before the merge |
 | A test run on Kubernetes failed completely within milliseconds | An earlier port-forward was still closing on the same port | Run again with the port free: all 24 tests passed |
 | Prometheus disappeared right after it was installed again on minikube | The old object was still being deleted, and the new one was removed with it | Installed again after the deletion had finished |
-| One of three plans started at the same time failed | Only one plan can hold the state lock. This is the protection working | Plans run one at a time |
+| One of three plans started at the same time failed | Only one plan can hold the state lock. This is the protection working | Plans that are only shown no longer take the lock |
 
 ## A failure on purpose
 

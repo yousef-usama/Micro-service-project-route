@@ -3,7 +3,7 @@
 #   ./scripts/ci/terraform-live.sh plan
 #   ./scripts/ci/terraform-live.sh apply <plan ID>
 # apply makes a new plan and stops unless its ID is the approved one. The ID is the
-# add/change/destroy counts and a hash of every planned value. The account ID, the
+# add/change/destroy counts and a hash of the planned values. The account ID, the
 # administrator and the allowed addresses are left out of the hash, because the ID
 # is public and they could be guessed from it.
 #

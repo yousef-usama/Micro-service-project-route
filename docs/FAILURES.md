@@ -284,6 +284,8 @@ CodeRabbit reviews each pull request. These are all its findings so far. Each wa
 | The script that uploads the secrets to AWS stopped in its first test | The secret files have no line break at the end, so `jq` joined them into one | Each file is read separately. Found with a fake `aws` command, before any upload |
 | The teardown script would have failed at `terraform destroy` | It turned off input, but Terraform still wanted a confirmation. It also did not wait for the DNS records | Found by rereading. It now asks once itself and waits for the records |
 | The browser tests failed in the first test run on EKS | Playwright's own browser was missing on the laptop | Run again with the installed Chrome (`PW_CHANNEL=chrome`): all 24 tests passed |
+| The load balancer was not created for several minutes after the certificate was ready | Its controller waits longer after every failed attempt, and had failed while there was no certificate | Restarted the controller. It would also have tried again by itself |
+| The live address could not be found from the laptop for a while | It was looked up before the DNS record existed, and DNS servers remember "not found" | Tested with a direct lookup, which passed. The old answers expire by themselves |
 
 ## A failure on purpose
 

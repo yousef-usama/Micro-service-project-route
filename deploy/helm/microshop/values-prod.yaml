@@ -1,7 +1,7 @@
 # Production on EKS. The pipeline commits image.tag after every tested release, and
 # Argo CD deploys it.
 image:
-  tag: 0ca95d0e5d5bc0c30c92b5694b3b93cd0de63684
+  tag: 2391627cbbc251d4cfa935d6eafcb52fe2f519f0
 # Pinned separately, so an app release does not restart the databases.
 postgres:
   tag: 0fff766dfea7909c0862bbd7fe6fd195bfb7b0c6

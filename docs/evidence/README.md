@@ -148,6 +148,38 @@ Screenshots of failures are in [`docs/FAILURES.md`](../FAILURES.md), each with i
 
 ![A known-vulnerable image is rejected](screenshots/security-05-vulnerable-image-rejected.png)
 
+## GitOps and monitoring
+
+From the rehearsal on minikube. See [failures 9 to 11](../FAILURES.md) for what went wrong on the way.
+
+### Argo CD manages the cluster from git
+
+![Argo CD manages the cluster from git](screenshots/gitops-04-argocd-apps.png)
+
+### Everything the shop consists of, in sync
+
+The commit author's email address is hidden in this screenshot.
+
+![Everything the shop consists of, in sync](screenshots/gitops-05-argocd-tree.png)
+
+### A broken release does not replace the running pods
+
+![A broken release does not replace the running pods](screenshots/gitops-03-broken-release.png)
+
+### `git revert` brings every pod back
+
+![git revert brings every pod back](screenshots/gitops-06-rollback.png)
+
+### Dashboard with real orders
+
+The orders come from `scripts/demo-orders.mjs`, and the numbers match the totals it printed. Three panels had no data here: Argo CD was switched off for this half of the rehearsal, autoscaling was off, and minikube does not report volume usage.
+
+![Dashboard with real orders](screenshots/gitops-01-dashboard.png)
+
+### The low stock alert fires
+
+![The low stock alert fires](screenshots/gitops-02-low-stock-alert.png)
+
 ## The app
 
 ### Shop

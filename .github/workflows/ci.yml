@@ -57,14 +57,25 @@ jobs:
           mkdir -p artifacts
           helm template microshop deploy/helm/microshop -n microshop \
             -f deploy/helm/microshop/values-local.yaml --set image.tag="$IMAGE_TAG" > artifacts/rendered.yaml
+          # With monitoring, and the Argo CD applications.
+          {
+            helm template microshop deploy/helm/microshop -n microshop --set image.tag="$IMAGE_TAG" --set monitoring.enabled=true
+            helm template apps deploy/argocd/apps
+          } > artifacts/rendered-gitops.yaml
       - name: Validate against the Kubernetes schemas (kubeconform)
         uses: docker://ghcr.io/yannh/kubeconform:v0.8.0-alpine@sha256:6b90a5f23d846140ce0194fe050b1995e546eba938f3a6bf10c039dd5e24588f
         with:
           entrypoint: /kubeconform
           args: -strict -summary -kubernetes-version 1.36.0 artifacts/rendered.yaml deploy/namespace.yaml
+      - name: Validate the monitoring and Argo CD manifests
+        uses: docker://ghcr.io/yannh/kubeconform:v0.8.0-alpine@sha256:6b90a5f23d846140ce0194fe050b1995e546eba938f3a6bf10c039dd5e24588f
+        with:
+          entrypoint: /kubeconform
+          # kubeconform's default schemas do not include these custom resources.
+          args: -strict -summary -kubernetes-version 1.36.0 -skip Application,AppProject,ServiceMonitor,PrometheusRule artifacts/rendered-gitops.yaml
       - name: Check Kubernetes best practices (kube-linter)
         uses: docker://stackrox/kube-linter:v0.8.3@sha256:f2bfce7879206d32f69ab6572c376f916643f54ca291ac38cf7d01ef591ff3f9
-        with: { args: lint --config .kube-linter.yaml artifacts/rendered.yaml }
+        with: { args: lint --config .kube-linter.yaml artifacts/rendered.yaml artifacts/rendered-gitops.yaml }
 
   dependency-scan:
     name: Dependency scan (Trivy)

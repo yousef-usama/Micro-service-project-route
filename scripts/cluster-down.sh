@@ -25,10 +25,15 @@ leftovers() {
   aws elbv2 describe-load-balancers --query "LoadBalancers[?VpcId=='$1'].LoadBalancerArn" --output text
   aws ec2 describe-volumes --filters Name=tag:Project,Values=microshop Name=tag-key,Values=kubernetes.io/created-for/pvc/name \
     --query 'Volumes[].VolumeId' --output text
+  # DNS records of the shop. Those of other projects in the zone are not listed.
+  aws route53 list-resource-record-sets --hosted-zone-id "$zone" \
+    --query "ResourceRecordSets[?contains(Name, '$host')].Name" --output text
 }
 prod=infra/terraform/envs/prod
 terraform -chdir=$prod init -input=false -lockfile=readonly -backend-config="bucket=$TF_STATE_BUCKET" >/dev/null
 vpc=$(terraform -chdir=$prod output -raw vpc_id)
+host=$(terraform -chdir=$prod output -raw shop_host)
+zone=$(aws route53 list-hosted-zones-by-name --dns-name "${host#*.}" --max-items 1 --query 'HostedZones[0].Id' --output text)
 for _ in $(seq 1 30); do
   left=$(leftovers "$vpc" | tr -d '[:space:]')
   [ -n "$left" ] || break
@@ -36,7 +41,7 @@ for _ in $(seq 1 30); do
 done
 [ -z "$left" ] || { echo "still there, delete these first:"; leftovers "$vpc"; exit 1; }
 
-terraform -chdir=$prod destroy -input=false
+terraform -chdir=$prod destroy -input=false -auto-approve # confirmed above
 echo "Resources that still have the Project=microshop tag (the state bucket and pipeline roles stay):"
 aws resourcegroupstaggingapi get-resources --tag-filters Key=Project,Values=microshop \
   --query 'ResourceTagMappingList[].ResourceARN' --output text | tr '\t' '\n'

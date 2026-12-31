@@ -11,7 +11,8 @@
 - [9. Known limits](#9-known-limits)
 - [10. GitOps and monitoring](#10-gitops-and-monitoring)
 - [11. AWS infrastructure](#11-aws-infrastructure)
-- [12. Evidence](#12-evidence)
+- [12. Running on EKS](#12-running-on-eks)
+- [13. Evidence](#13-evidence)
 
 ## 1. Architecture and design decisions
 
@@ -204,7 +205,7 @@ cosign verify ghcr.io/yousef-usama/microshop-gateway:<sha> \
 
 ```
 secret scan ┐             ┌─► integration tests ┐
-lint        ├─► build ────┤                     ├─► push, sign, SBOM ─► deploy to Kubernetes
+lint        ├─► build ────┤                     ├─► push, sign, SBOM ─► deploy to Kubernetes ─► release
 dependencies┘             └─► image scan gate ──┘       (main branch only)
 CodeQL runs separately.
 ```
@@ -219,6 +220,7 @@ CodeQL runs separately.
 | Image scan gate | Trivy on every image and platform. Fails on fixable HIGH/CRITICAL findings. |
 | Push | Pushes **the same files** that were tested and scanned, signs them with cosign and attaches an SBOM |
 | Deploy | Creates a temporary Kubernetes cluster, pulls the private images with an `imagePullSecret`, installs the chart and runs `scripts/test.sh` including browser tests |
+| Release | Commits the tested image tag to `values-prod.yaml`. Argo CD deploys it from there |
 
 - **Proof that the gate works:** every run also scans a known-vulnerable image and fails unless the gate rejects it. [Pull request 4](https://github.com/yousef-usama/Micro-service-project-route/pull/4) shows the real pipeline blocking a vulnerable image.
 - **Credentials:** the only one used is the built-in `GITHUB_TOKEN`. Test secrets are generated per run.
@@ -290,20 +292,20 @@ Nothing under `services/`, `shared/` or `frontend/` was changed.
 
 ## 10. GitOps and monitoring
 
-Argo CD keeps a cluster equal to what is in git. This is the setup for the AWS version. So far it has been rehearsed on minikube.
+Argo CD keeps a cluster equal to what is in git. It is used on AWS ([section 12](#12-running-on-eks)) and can be rehearsed on minikube:
 
 ```bash
 ./scripts/generate-secrets.sh --k8s
 KUBE_CONTEXT=<context> REPO_URL=<repository> REVISION=<branch> ENVIRONMENT=rehearsal ./scripts/argocd-bootstrap.sh
 ```
 
-`ENVIRONMENT` selects `values-<environment>.yaml`. For the rehearsal, set `image.tag` in `values-rehearsal.yaml` on a test branch first. The default, `prod`, does not work yet: `values-prod.yaml` is added together with the AWS cluster.
+`ENVIRONMENT` selects `values-<environment>.yaml`. For the rehearsal, set `image.tag` in `values-rehearsal.yaml` on a test branch first. The default, `prod`, is for AWS.
 
 | Path | Content |
 |---|---|
 | `scripts/argocd-bootstrap.sh` | Installs Argo CD and the root application. Run once from a laptop, so the pipeline needs no admin access to the cluster |
-| `deploy/argocd/apps/` | The applications: first monitoring, then the shop |
-| `deploy/argocd/values/monitoring.yaml` | Prometheus and Grafana settings |
+| `deploy/argocd/apps/` | The applications. On AWS the controllers come first, then monitoring, then the shop |
+| `deploy/argocd/values/` | Settings of the installed charts: monitoring and the AWS controllers |
 | `deploy/helm/microshop/monitoring/` | Dashboard, alerts and the exporter's queries |
 
 - **Deploy:** commit to git. Argo CD applies it within about two minutes.
@@ -378,7 +380,48 @@ Each Checkov exception is written next to its resource with the reason. Mocked t
 
 The logs are public, so they show only resource names and counts. Account IDs and IP addresses are hidden in error messages. The script logs in to AWS itself, because the official login action prints an ID from which the account ID can be decoded.
 
-## 12. Evidence
+## 12. Running on EKS
+
+The production cluster has not been created yet. The parts that work without AWS were tested on a local cluster.
+
+### Start
+
+1. Create the infrastructure ([Applying a change](#applying-a-change)).
+2. Run this once from the administrator's laptop. The token file holds a GitHub token with only `read:packages`.
+
+```bash
+GHCR_USER=<github-user> GHCR_TOKEN_FILE=<path> TF_STATE_BUCKET=<bucket> ./scripts/cluster-up.sh
+```
+
+It uploads the secrets to AWS Secrets Manager and installs Argo CD. Argo CD installs the rest from git, in this order:
+
+| Step | Application | Purpose |
+|---|---|---|
+| 1 | cert-manager | Requests the certificate from Let's Encrypt |
+| 2 | aws-load-balancer-controller, external-dns, external-secrets, acm-controller | Create the load balancer and the DNS record, copy the secrets, import the certificate |
+| 3 | platform | Disk type and the three secrets |
+| 4 | monitoring | Prometheus and Grafana |
+| 5 | certificate, microshop | The shop with its certificate |
+
+### Certificate
+
+An AWS load balancer can only use certificates that are stored in AWS Certificate Manager (ACM):
+
+1. cert-manager gets the certificate from Let's Encrypt with a DNS challenge.
+2. External Secrets splits it into certificate, chain and key, because ACM wants them separately.
+3. The ACM controller imports them. The load balancer finds the certificate by host name.
+
+`environment` in `deploy/helm/certificate/values.yaml` starts as `staging`. Browsers do not trust staging certificates, but Let's Encrypt issues only a few production ones per week, so the setup is proven with staging first.
+
+### Stop
+
+```bash
+TF_STATE_BUCKET=<bucket> TF_VAR_admin_principal_arn=<ARN> TF_VAR_api_allowed_cidrs='["<address>/32"]' ./scripts/cluster-down.sh
+```
+
+This deletes the cluster and all shop data. Terraform does not know the load balancer, disks and DNS records that the controllers created. The script therefore removes the shop first, waits until they are gone, and then runs `terraform destroy`.
+
+## 13. Evidence
 
 Screenshots of every checkpoint: [`docs/evidence`](evidence/README.md).
 

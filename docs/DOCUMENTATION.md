@@ -188,7 +188,7 @@ Images are stored privately in GitHub Container Registry: `ghcr.io/yousef-usama/
 1. Push the first image from your own machine, with a token that has `write:packages`. The package is then private.
 2. In the package settings, under **Manage Actions access**, add this repository with the **Write** role, so the pipeline can update it.
 
-The pipeline checks after every push that the image can't be pulled without logging in.
+The pipeline checks each image right after pushing it, and all seven again at the end, by asking GHCR for access without logging in.
 
 Verify a signature:
 

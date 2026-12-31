@@ -92,6 +92,10 @@ Terminal screenshots show commands running live in a browser-based terminal, wit
 
 ![The pull request pipeline passes locally under act](screenshots/pipeline-01-act.png)
 
+### The pull request pipeline passes on GitHub
+
+![The pull request pipeline passes on GitHub](screenshots/pipeline-02-github-pull-request.png)
+
 ### No secret in the git history
 
 ![No secret in the git history](screenshots/security-01-gitleaks.png)

@@ -183,6 +183,13 @@ Images are stored privately in GitHub Container Registry: `ghcr.io/yousef-usama/
 - **Kubernetes:** the `ghcr-pull` image pull secret, created by `generate-secrets.sh --k8s`.
 - **TLS:** GHCR is only served over HTTPS.
 
+**First-time setup.** A package that a workflow creates from a public repository is public, and GitHub does not let you make a public package private again. This happened on our first run: the pipeline's privacy check failed, and we deleted the packages and created them again. For a new package:
+
+1. Push the first image from your own machine, with a token that has `write:packages`. The package is then private.
+2. In the package settings, under **Manage Actions access**, add this repository with the **Write** role, so the pipeline can update it.
+
+The pipeline checks after every push that the image can't be pulled without logging in.
+
 Verify a signature:
 
 ```bash

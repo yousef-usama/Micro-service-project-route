@@ -329,7 +329,7 @@ To fill the dashboard, `scripts/demo-orders.mjs` places orders and prints the to
 
 ## 11. AWS infrastructure
 
-The Terraform code for the AWS version. Nothing has been created in AWS yet.
+The Terraform code for the AWS version. The bootstrap resources exist in AWS. The production environment has been planned, but not created yet.
 
 | Path under `infra/terraform/` | Content |
 |---|---|
@@ -343,7 +343,7 @@ The Terraform code for the AWS version. Nothing has been created in AWS yet.
 | `modules/state-backend`, `modules/github-oidc` | Used by `bootstrap/` |
 
 - **State** is in a private, versioned S3 bucket with S3-native locking.
-- **No AWS keys in GitHub.** `bootstrap/` prepares two roles that a later plan and apply workflow will use through OIDC, with short-lived tokens: a read-only role for pull requests, and one for changes that only works from the `production` environment. That environment needs required reviewers in the GitHub settings, or changes would run without approval. The current workflow uses neither role.
+- **No AWS keys in GitHub.** The pipeline gets short-lived tokens through OIDC. Pull requests from this repository get a read-only role. The role for changes works only from the `production` environment, which allows only `main` and needs the owner's approval for each run.
 - **Another project shares this AWS account.** The roles for changes, load balancers, certificates and DNS are limited to this project's tag, network or host name. The remaining gaps are noted next to the policies.
 - **The Kubernetes API** accepts only the administrator's address, and the pipeline has no access inside the cluster.
 - **One node**, to stay within the budget. Replicas survive a crashed pod, but not the loss of the node.
@@ -357,8 +357,9 @@ The Terraform code for the AWS version. Nothing has been created in AWS yet.
 | Validate | Formatting, `terraform validate` and `tflint` |
 | Security scan | Checkov. First it must reject `tests/insecure-example`, which proves the scan can fail |
 | Module tests | `terraform test` with a mocked AWS: who can use each role, what stays private, and the limits that protect the budget |
+| Plan | After the other three pass, a plan against the real AWS account with the read-only role. Pull requests only, not from forks |
 
-All three run without an AWS account. The same checks run locally:
+The first three run without an AWS account. The same checks run locally:
 
 ```bash
 ./scripts/ci/terraform.sh validate
@@ -367,6 +368,15 @@ All three run without an AWS account. The same checks run locally:
 ```
 
 Each Checkov exception is written next to its resource with the reason. Mocked tests cannot show whether AWS accepts the configuration. That needs a real plan and apply.
+
+### Applying a change
+
+`.github/workflows/terraform-apply.yml` is started by hand from `main` and waits for approval.
+
+1. Run it with the action `plan`. The run's summary lists every change and the counts, such as `50/0/0` (add/change/destroy).
+2. Run it with the action `apply` and those counts. It makes a new plan and applies nothing if the counts are different.
+
+The logs are public, so they show only resource names and counts. Account IDs and IP addresses are hidden in error messages.
 
 ## 12. Evidence
 

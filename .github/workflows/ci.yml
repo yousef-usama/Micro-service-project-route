@@ -5,7 +5,7 @@ on:
     branches: [main]
     # Terraform has its own workflow. Do not publish identical images for it.
     # Pull requests always run, so the secret scan covers every change.
-    paths-ignore: [infra/terraform/**, scripts/ci/terraform.sh, .github/workflows/terraform.yml]
+    paths-ignore: [infra/terraform/**, scripts/ci/terraform*.sh, .github/workflows/terraform*.yml]
   pull_request:
   workflow_dispatch:
 

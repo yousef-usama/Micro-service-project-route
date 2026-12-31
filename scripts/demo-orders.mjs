@@ -26,7 +26,9 @@ async function api(path, { token, method = 'GET', body, headers = {} } = {}) {
 
 const list = await api('/products');
 const products = Array.isArray(list) ? list : list.products;
+if (buyers > 0 && products.length === 0) throw new Error('the shop has no products to order');
 const left = new Map(products.map((p) => [p.id, p.stock]));
+let ordered = 0;
 let orders = 0;
 let cancelled = 0;
 let cents = 0;
@@ -37,6 +39,7 @@ for (let c = 0; c < customers; c++) {
     body: { name: 'Demo Customer', email: `demo-${randomUUID()}@example.com`, password: randomUUID() },
   });
   if (c >= buyers) continue;
+  const before = orders;
   for (let n = 0; n <= c % 3; n++) {
     const product = products[(c + n) % products.length];
     const quantity = Math.min(1 + (c % 4), left.get(product.id));
@@ -54,5 +57,6 @@ for (let c = 0; c < customers; c++) {
       left.set(product.id, left.get(product.id) - quantity);
     }
   }
+  if (orders > before) ordered += 1;
 }
-console.log(`added: ${customers} customers, ${buyers} of them ordered, ${orders} orders, ${cancelled} cancelled, $${(cents / 100).toFixed(2)} revenue`);
+console.log(`added: ${customers} customers, ${ordered} of them ordered, ${orders} orders, ${cancelled} cancelled, $${(cents / 100).toFixed(2)} revenue`);

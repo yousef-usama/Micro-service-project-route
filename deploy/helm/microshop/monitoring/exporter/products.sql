@@ -1,1 +1,1 @@
-GRANT SELECT (name, stock) ON products TO metrics;
+GRANT SELECT (id, name, stock) ON products TO metrics;

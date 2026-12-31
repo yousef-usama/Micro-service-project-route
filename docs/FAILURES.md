@@ -163,7 +163,7 @@ Git has the fix, but Argo CD is still waiting for the old commit `188b065`:
 
 - **What happened:** A broken release was deployed on purpose and undone with `git revert`. The shop kept answering and every other service recovered, but `notification-service` stayed on the broken image.
 - **Cause:** A known Kubernetes limitation. By default a StatefulSet waits for a pod to become ready before replacing it, and a pod with a broken image never does.
-- **Fix:** `podManagementPolicy: Parallel` in the Helm chart. In the repeated test, all pods were healthy 26 seconds after the revert. Its pods can now start at the same time, so they use the same database lock as the other services. This was tested with two pods on an empty database.
+- **Fix:** `podManagementPolicy: Parallel` in the Helm chart. In the repeated test, all pods were healthy 26 seconds after the revert. Its pods can now start at the same time. Kubernetes does not allow this change on an existing StatefulSet, so an older installation needs `kubectl -n microshop delete statefulset notification-service` once, before the upgrade. The data is in Postgres and is not affected.
 
 Kubernetes wants the good image, but the pod still has the broken one:
 

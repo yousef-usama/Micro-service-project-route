@@ -293,8 +293,10 @@ Argo CD keeps a cluster equal to what is in git. This is the setup for the AWS v
 
 ```bash
 ./scripts/generate-secrets.sh --k8s
-KUBE_CONTEXT=<context> ./scripts/argocd-bootstrap.sh
+KUBE_CONTEXT=<context> REPO_URL=<repository> REVISION=<branch> ENVIRONMENT=rehearsal ./scripts/argocd-bootstrap.sh
 ```
+
+`ENVIRONMENT` selects `values-<environment>.yaml`. For the rehearsal, set `image.tag` in `values-rehearsal.yaml` on a test branch first. The default, `prod`, does not work yet: `values-prod.yaml` is added together with the AWS cluster.
 
 | Path | Content |
 |---|---|

@@ -43,18 +43,18 @@ collectors:
         query: SELECT count(*) AS orders FROM orders WHERE created_at > now() - interval '1 hour'
       - metric_name: shop_buyers
         type: gauge
-        help: Customers with at least one order.
+        help: Accounts with at least one order.
         values: [buyers]
         query: SELECT count(DISTINCT user_id) AS buyers FROM orders
       - metric_name: shop_product_revenue_dollars
         type: gauge
         help: Confirmed revenue of the 10 best-selling products.
-        key_labels: [product]
+        key_labels: [product_id, product]
         values: [revenue]
         query: |
-          SELECT i.name AS product, sum(i.unit_price_cents * i.quantity) / 100.0 AS revenue
+          SELECT i.product_id::text AS product_id, max(i.name) AS product, sum(i.unit_price_cents * i.quantity) / 100.0 AS revenue
           FROM order_items i JOIN orders o ON o.id = i.order_id
-          WHERE o.status = 'confirmed' GROUP BY i.name ORDER BY revenue DESC LIMIT 10
+          WHERE o.status = 'confirmed' GROUP BY i.product_id ORDER BY revenue DESC LIMIT 10
   - collector_name: products
     metrics:
       - metric_name: shop_products
@@ -70,9 +70,9 @@ collectors:
       - metric_name: shop_low_stock
         type: gauge
         help: Items left, for the 10 products with the lowest stock below 10.
-        key_labels: [product]
+        key_labels: [product_id, product]
         values: [stock]
-        query: SELECT name AS product, min(stock) AS stock FROM products WHERE stock < 10 GROUP BY name ORDER BY stock LIMIT 10
+        query: SELECT id::text AS product_id, name AS product, stock FROM products WHERE stock < 10 ORDER BY stock LIMIT 10
   - collector_name: users
     metrics:
       - metric_name: shop_customers
@@ -80,3 +80,8 @@ collectors:
         help: Registered customers.
         values: [customers]
         query: SELECT count(id) AS customers FROM users WHERE role = 'customer'
+      - metric_name: shop_accounts
+        type: gauge
+        help: All registered accounts, including the admin. An admin can order too.
+        values: [accounts]
+        query: SELECT count(id) AS accounts FROM users

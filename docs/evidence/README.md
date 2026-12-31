@@ -2,6 +2,8 @@
 
 Terminal screenshots show commands running live in a browser-based terminal, with the date and time of each run. App screenshots come from the browser tests.
 
+Screenshots of failures are in [`docs/FAILURES.md`](../FAILURES.md), each with its cause and fix.
+
 ## Docker
 
 ### Strong random secrets are generated and ignored by git

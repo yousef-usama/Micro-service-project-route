@@ -289,3 +289,5 @@ Nothing under `services/`, `shared/` or `frontend/` was changed.
 ## 10. Evidence
 
 Screenshots of every checkpoint: [`docs/evidence`](evidence/README.md).
+
+What failed along the way, with screenshots, causes and fixes: [`docs/FAILURES.md`](FAILURES.md).

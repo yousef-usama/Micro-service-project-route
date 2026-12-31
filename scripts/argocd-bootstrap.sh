@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 # Installs Argo CD and hands the cluster over to git. Safe to run again.
-# Run scripts/generate-secrets.sh --k8s first.
+# On AWS, use scripts/cluster-up.sh, which calls this. Elsewhere, run
+# scripts/generate-secrets.sh --k8s first.
 #   KUBE_CONTEXT=<context> ./scripts/argocd-bootstrap.sh
-# Optional: REPO_URL, REVISION and ENVIRONMENT (which values files to use).
+# Optional: REPO_URL, REVISION and ENVIRONMENT (which values files to use), and
+# AWS_ACCOUNT_ID with VPC_ID to install the AWS controllers.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 : "${KUBE_CONTEXT:?set KUBE_CONTEXT to the cluster to install into}"
@@ -12,13 +14,24 @@ ENVIRONMENT=${ENVIRONMENT:-prod}
 ARGOCD_CHART_VERSION=10.21.2
 k() { kubectl --context "$KUBE_CONTEXT" "$@"; }
 
-k -n microshop get secret microshop-secrets >/dev/null
+aws_parameters=
+if [ -n "${AWS_ACCOUNT_ID:-}" ]; then
+  # On AWS, External Secrets creates every secret, including Grafana's password.
+  : "${VPC_ID:?}"
+  aws_parameters="
+        - { name: aws.enabled, value: \"true\" }
+        - { name: aws.accountId, value: \"$AWS_ACCOUNT_ID\", forceString: true }
+        - { name: aws.vpcId, value: \"$VPC_ID\" }"
+  k create namespace monitoring --dry-run=client -o yaml | k apply -f - >/dev/null
+else
+  k -n microshop get secret microshop-secrets >/dev/null
 
-echo "Grafana admin password"
-k create namespace monitoring --dry-run=client -o yaml | k apply -f - >/dev/null
-if ! k -n monitoring get secret grafana-admin >/dev/null 2>&1; then
-  k -n monitoring create secret generic grafana-admin --from-literal=username=admin \
-    --from-file=password=<(openssl rand -hex 24 | tr -d '\n') >/dev/null
+  echo "Grafana admin password"
+  k create namespace monitoring --dry-run=client -o yaml | k apply -f - >/dev/null
+  if ! k -n monitoring get secret grafana-admin >/dev/null 2>&1; then
+    k -n monitoring create secret generic grafana-admin --from-literal=username=admin \
+      --from-file=password=<(openssl rand -hex 24 | tr -d '\n') >/dev/null
+  fi
 fi
 
 echo "Argo CD $ARGOCD_CHART_VERSION"
@@ -44,7 +57,7 @@ spec:
       parameters:
         - { name: repoURL, value: "$REPO_URL" }
         - { name: revision, value: "$REVISION" }
-        - { name: environment, value: "$ENVIRONMENT" }
+        - { name: environment, value: "$ENVIRONMENT" }$aws_parameters
   syncPolicy:
     automated: { prune: true, selfHeal: true }
     retry: { limit: 5, refresh: true, backoff: { duration: 10s, factor: 2, maxDuration: 2m } }

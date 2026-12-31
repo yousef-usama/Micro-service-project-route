@@ -1,0 +1,92 @@
+{{- if .Values.aws.enabled }}
+{{- $v := .Values }}
+{{- $role := printf "arn:aws:iam::%s:role/microshop-" (required "aws.accountId is required" $v.aws.accountId | toString) }}
+# What the shop needs from AWS: controllers first, then their configuration.
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: platform
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "-10"
+spec:
+  description: Controllers for load balancing, DNS, certificates and secrets
+  sourceRepos:
+    - {{ $v.repoURL }}
+    {{- range $v.controllers }}
+    - {{ .repoURL }}
+    {{- end }}
+  destinations:
+    {{- range list "kube-system" "cert-manager" "external-dns" "external-secrets" "ack-system" "microshop" "monitoring" }}
+    - { server: https://kubernetes.default.svc, namespace: {{ . }} }
+    {{- end }}
+  clusterResourceWhitelist:
+    - { group: "", kind: Namespace }
+    - { group: apiextensions.k8s.io, kind: CustomResourceDefinition }
+    - { group: rbac.authorization.k8s.io, kind: ClusterRole }
+    - { group: rbac.authorization.k8s.io, kind: ClusterRoleBinding }
+    - { group: admissionregistration.k8s.io, kind: MutatingWebhookConfiguration }
+    - { group: admissionregistration.k8s.io, kind: ValidatingWebhookConfiguration }
+    - { group: networking.k8s.io, kind: IngressClass }
+    - { group: elbv2.k8s.aws, kind: IngressClassParams }
+    - { group: storage.k8s.io, kind: StorageClass }
+    - { group: external-secrets.io, kind: ClusterSecretStore }
+{{- range $name, $c := $v.controllers }}
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: {{ $name }}
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: {{ $c.wave | quote }}
+  finalizers: [resources-finalizer.argocd.argoproj.io]
+spec:
+  project: platform
+  destination: { server: https://kubernetes.default.svc, namespace: {{ $c.namespace }} }
+  sources:
+    - repoURL: {{ $c.repoURL }}
+      chart: {{ $c.chart }}
+      targetRevision: {{ $c.version }}
+      helm:
+        releaseName: {{ $name }}
+        valueFiles: [$repo/deploy/argocd/values/{{ $name }}.yaml]
+        valuesObject:
+          serviceAccount:
+            annotations: { eks.amazonaws.com/role-arn: {{ $role }}{{ $c.role }} }
+          {{- if eq $name "aws-load-balancer-controller" }}
+          # Pods cannot ask the node for these: its metadata service is out of reach.
+          region: {{ $v.aws.region }}
+          vpcId: {{ required "aws.vpcId is required" $v.aws.vpcId }}
+          {{- end }}
+    - repoURL: {{ $v.repoURL }}
+      targetRevision: {{ $v.revision }}
+      ref: repo
+  syncPolicy:
+    automated: { prune: true, selfHeal: true }
+    syncOptions: [CreateNamespace=true, ServerSideApply=true]
+    retry: { limit: 5, refresh: true, backoff: { duration: 10s, factor: 2, maxDuration: 2m } }
+{{- end }}
+{{- range $name, $c := dict "platform" (dict "wave" "-2" "namespace" "microshop") "certificate" (dict "wave" "10" "namespace" "ack-system") }}
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: {{ $name }}
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: {{ $c.wave | quote }}
+  finalizers: [resources-finalizer.argocd.argoproj.io]
+spec:
+  project: platform
+  destination: { server: https://kubernetes.default.svc, namespace: {{ $c.namespace }} }
+  source:
+    repoURL: {{ $v.repoURL }}
+    targetRevision: {{ $v.revision }}
+    path: deploy/helm/{{ $name }}
+  syncPolicy:
+    automated: { prune: true, selfHeal: true }
+    syncOptions: [ServerSideApply=true]
+    retry: { limit: 5, refresh: true, backoff: { duration: 10s, factor: 2, maxDuration: 2m } }
+{{- end }}
+{{- end }}

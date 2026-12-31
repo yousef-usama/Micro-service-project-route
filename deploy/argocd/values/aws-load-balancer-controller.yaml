@@ -1,0 +1,17 @@
+clusterName: microshop
+replicaCount: 1
+serviceAccount: { name: aws-load-balancer-controller }
+# Otherwise the chart makes a new webhook certificate on every render, and Argo CD
+# would never be in sync.
+enableCertManager: true
+# Only Ingresses are used, no Services of type LoadBalancer.
+enableServiceMutatorWebhook: false
+# Not used, and not needed for one public shop.
+enableShield: false
+enableWaf: false
+enableWafv2: false
+# So that load balancers are recognisable as ours.
+defaultTags: { Project: microshop }
+resources:
+  requests: { cpu: 20m, memory: 64Mi }
+  limits: { memory: 256Mi }

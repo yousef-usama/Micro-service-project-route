@@ -1,0 +1,9 @@
+crds: { enabled: true }
+startupapicheck: { enabled: false }
+global:
+  leaderElection: { namespace: cert-manager }
+resources: &r
+  requests: { cpu: 10m, memory: 48Mi }
+  limits: { memory: 192Mi }
+webhook: { resources: *r }
+cainjector: { resources: *r }

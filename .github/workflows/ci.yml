@@ -5,7 +5,9 @@ on:
     branches: [main]
     # Terraform has its own workflow. Do not publish identical images for it.
     # Pull requests always run, so the secret scan covers every change.
-    paths-ignore: [infra/terraform/**, scripts/ci/terraform*.sh, .github/workflows/terraform*.yml]
+    # The same for a change to the production values only: after the revert of a release,
+    # a pipeline would release the same code again.
+    paths-ignore: [infra/terraform/**, scripts/ci/terraform*.sh, .github/workflows/terraform*.yml, deploy/helm/microshop/values-prod.yaml]
   pull_request:
   workflow_dispatch:
 

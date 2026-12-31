@@ -24,9 +24,10 @@ leftovers() {
 prod=infra/terraform/envs/prod
 terraform -chdir=$prod init -input=false -lockfile=readonly -backend-config="bucket=$TF_STATE_BUCKET" >/dev/null
 
-# Already gone when an earlier run stopped during "terraform destroy".
-cluster=$(aws eks list-clusters --query "clusters[?@=='microshop']" --output text)
-if [ -n "$cluster" ]; then
+# "terraform destroy" removes the administrator's access before the cluster. So without
+# it, an earlier run already cleaned up and stopped later: continue with Terraform.
+state=$(terraform -chdir=$prod state list)
+if [[ $state == *aws_eks_access_policy_association* ]]; then
   aws eks update-kubeconfig --name microshop --alias microshop-eks >/dev/null
   # Every step can run again, so a stopped run can be repeated.
   argocd=$(k get crd applications.argoproj.io --ignore-not-found -o name)

@@ -267,6 +267,8 @@ CodeRabbit reviews each pull request. These are all its findings so far. Each wa
 | 11 | The teardown script took a failed AWS request for "nothing left" | Fixed: it stops |
 | 11 | The teardown script would have waited for similar DNS names, such as `workshop` | Fixed: exact names |
 | 11 | The upload script replaced Grafana's password when it could not read the old one | Fixed: it stops |
+| 11 | Reverting a release would have started a pipeline that releases the same code again | Fixed: such a change starts no pipeline |
+| 11 | The teardown could not continue after Terraform had removed the administrator's access | Fixed: Terraform's state shows how far it got |
 
 ## Smaller problems
 

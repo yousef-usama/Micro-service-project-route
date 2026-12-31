@@ -309,7 +309,7 @@ KUBE_CONTEXT=<context> REPO_URL=<repository> REVISION=<branch> ENVIRONMENT=rehea
 | `deploy/helm/microshop/monitoring/` | Dashboard, alerts and the exporter's queries |
 
 - **Deploy:** commit to git. Argo CD applies it within about two minutes.
-- **Roll back:** `git revert` the release commit. Running an old pipeline again does not replace a newer version.
+- **Roll back:** `git revert` the release commit. This starts no pipeline, so the old version stays until the next release. Running an old pipeline again does not replace a newer version.
 - **Manual changes are undone.** A deleted deployment was back after 3 seconds.
 - **Give the database images their own tags** (`postgres.tag`, `redis.tag`). Otherwise every shop release restarts them.
 

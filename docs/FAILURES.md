@@ -283,6 +283,7 @@ CodeRabbit reviews each pull request. These are all its findings so far. Each wa
 | One of three plans started at the same time failed | Only one plan can hold the state lock. This is the protection working | Plans that are only shown no longer take the lock |
 | The script that uploads the secrets to AWS stopped in its first test | The secret files have no line break at the end, so `jq` joined them into one | Each file is read separately. Found with a fake `aws` command, before any upload |
 | The teardown script would have failed at `terraform destroy` | It turned off input, but Terraform still wanted a confirmation. It also did not wait for the DNS records | Found by rereading. It now asks once itself and waits for the records |
+| The browser tests failed in the first test run on EKS | Playwright's own browser was missing on the laptop | Run again with the installed Chrome (`PW_CHANNEL=chrome`): all 24 tests passed |
 
 ## A failure on purpose
 

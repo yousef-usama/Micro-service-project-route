@@ -332,7 +332,7 @@ To fill the dashboard, `scripts/demo-orders.mjs` places orders and prints the to
 
 ## 11. AWS infrastructure
 
-The Terraform code for the AWS version. The bootstrap resources exist in AWS. The production environment has been planned, but not created yet.
+The Terraform code for the AWS version. The production environment was created with it on 2026-12-31.
 
 | Path under `infra/terraform/` | Content |
 |---|---|
@@ -383,7 +383,7 @@ The logs are public, so they show only resource names and counts. Account IDs an
 
 ## 12. Running on EKS
 
-The production cluster has not been created yet. The parts that work without AWS were tested on a local cluster.
+The production cluster has been running since 2026-12-31. It took 12 minutes to create, and the shop's pods were ready about 3 minutes after `cluster-up.sh` started.
 
 ### Start
 
@@ -412,7 +412,7 @@ An AWS load balancer can only use certificates that are stored in AWS Certificat
 2. External Secrets splits it into certificate, chain and key, because ACM wants them separately.
 3. The ACM controller imports them. The load balancer finds the certificate by host name.
 
-`environment` in `deploy/helm/certificate/values.yaml` starts as `staging`. Browsers do not trust staging certificates, but Let's Encrypt issues only a few production ones per week, so the setup is proven with staging first. Only the production certificate goes to ACM, so the shop has no load balancer until the switch.
+Let's Encrypt issues only a few production certificates per week, so the setup was proven with `environment: staging` in `deploy/helm/certificate/values.yaml` first. Browsers do not trust those. Only the production certificate goes to ACM, so the shop has no load balancer until the switch.
 
 ### Stop
 

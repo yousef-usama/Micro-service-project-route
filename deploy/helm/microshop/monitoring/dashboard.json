@@ -321,8 +321,8 @@
   {
    "id": 7,
    "type": "stat",
-   "title": "Buying customers",
-   "description": "Share of registered customers with at least one order.",
+   "title": "Buying accounts",
+   "description": "Share of all registered accounts, including the admin, with at least one order.",
    "datasource": {
     "type": "prometheus",
     "uid": "prometheus"
@@ -340,7 +340,7 @@
       "type": "prometheus",
       "uid": "prometheus"
      },
-     "expr": "max(shop_buyers) / (max(shop_customers) > 0)",
+     "expr": "max(shop_buyers) / (max(shop_accounts) > 0)",
      "legendFormat": "",
      "instant": true,
      "range": false
@@ -517,7 +517,7 @@
       "type": "prometheus",
       "uid": "prometheus"
      },
-     "expr": "sort_desc(max by (product) (shop_product_revenue_dollars))",
+     "expr": "sort_desc(max by (product_id, product) (shop_product_revenue_dollars))",
      "legendFormat": "{{product}}",
      "instant": true,
      "range": false
@@ -582,7 +582,7 @@
       "type": "prometheus",
       "uid": "prometheus"
      },
-     "expr": "sort(max by (product) (shop_low_stock))",
+     "expr": "sort(max by (product_id, product) (shop_low_stock))",
      "legendFormat": "{{product}}",
      "instant": true,
      "range": false

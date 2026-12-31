@@ -172,7 +172,7 @@ The commit author's email address is hidden in this screenshot.
 
 ### Dashboard with real orders
 
-The orders come from `scripts/demo-orders.mjs`, and the numbers match the totals it printed. Three panels had no data here: Argo CD was switched off for this half of the rehearsal, autoscaling was off, and minikube does not report volume usage.
+The orders come from `scripts/demo-orders.mjs` and the test suite. Each demo run changed the numbers by exactly the totals it printed. Three panels had no data here: Argo CD was switched off for this half of the rehearsal, autoscaling was off, and minikube does not report volume usage.
 
 ![Dashboard with real orders](screenshots/gitops-01-dashboard.png)
 

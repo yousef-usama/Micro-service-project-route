@@ -40,9 +40,13 @@ spec:
           whenUnsatisfiable: ScheduleAnyway
           labelSelector:
             matchLabels: {{- include "microshop.selector" $ctx | nindent 14 }}
-      {{- if $svc.database }}
+      {{- if and $svc.database (not $svc.stateful) }}
       initContainers:
         # Creates tables and seed data one replica at a time (see docker/init-db.js).
+        # Not for notification-service: it would run a second event consumer under
+        # another name, and events that one leaves unfinished are never recovered.
+        # It has no seed data. If two pods create the table at the same moment, the
+        # one that fails restarts and finds it.
         - name: init-db
           image: {{ $image }}
           imagePullPolicy: {{ $root.Values.image.pullPolicy }}

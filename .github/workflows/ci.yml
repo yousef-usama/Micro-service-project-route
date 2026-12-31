@@ -5,7 +5,9 @@ on:
     branches: [main]
     # Terraform has its own workflow. Do not publish identical images for it.
     # Pull requests always run, so the secret scan covers every change.
-    paths-ignore: [infra/terraform/**, scripts/ci/terraform*.sh, .github/workflows/terraform*.yml]
+    # The same for a change to the production values only: after the revert of a release,
+    # a pipeline would release the same code again.
+    paths-ignore: [infra/terraform/**, scripts/ci/terraform*.sh, .github/workflows/terraform*.yml, deploy/helm/microshop/values-prod.yaml]
   pull_request:
   workflow_dispatch:
 
@@ -62,9 +64,12 @@ jobs:
             -f deploy/helm/microshop/values-local.yaml --set image.tag="$IMAGE_TAG" > artifacts/rendered.yaml
           # With monitoring, and the Argo CD applications.
           {
-            helm template microshop deploy/helm/microshop -n microshop --set image.tag="$IMAGE_TAG" --set monitoring.enabled=true
-            helm template apps deploy/argocd/apps
+            helm template microshop deploy/helm/microshop -n microshop -f deploy/helm/microshop/values-prod.yaml
+            helm template platform deploy/helm/platform
+            helm template certificate deploy/helm/certificate -n ack-system
+            helm template apps deploy/argocd/apps --set aws.enabled=true --set aws.accountId=example --set aws.vpcId=example
           } > artifacts/rendered-gitops.yaml
+          helm template apps deploy/argocd/apps > /dev/null # as on minikube
       - name: Validate against the Kubernetes schemas (kubeconform)
         uses: docker://ghcr.io/yannh/kubeconform:v0.8.0-alpine@sha256:6b90a5f23d846140ce0194fe050b1995e546eba938f3a6bf10c039dd5e24588f
         with:
@@ -75,7 +80,7 @@ jobs:
         with:
           entrypoint: /kubeconform
           # kubeconform's default schemas do not include these custom resources.
-          args: -strict -summary -kubernetes-version 1.36.0 -skip Application,AppProject,ServiceMonitor,PrometheusRule artifacts/rendered-gitops.yaml
+          args: -strict -summary -kubernetes-version 1.36.0 -skip Application,AppProject,ServiceMonitor,PrometheusRule,Certificate,Issuer,ClusterSecretStore,SecretStore,ExternalSecret artifacts/rendered-gitops.yaml
       - name: Check Kubernetes best practices (kube-linter)
         uses: docker://stackrox/kube-linter:v0.8.3@sha256:f2bfce7879206d32f69ab6572c376f916643f54ca291ac38cf7d01ef591ff3f9
         with: { args: lint --config .kube-linter.yaml artifacts/rendered.yaml artifacts/rendered-gitops.yaml }
@@ -283,3 +288,17 @@ jobs:
         run: |
           kubectl -n microshop get pods,events
           kubectl -n microshop logs -l app.kubernetes.io/part-of=microshop --all-containers --prefix --tail 50
+
+  release:
+    name: Release to production (GitOps)
+    runs-on: ubuntu-24.04
+    needs: deploy
+    permissions:
+      contents: write # one commit with the new tag
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { ref: main, fetch-depth: 0 } # the history shows which version is newer
+      # Argo CD sees the commit and deploys it. This pipeline has no access to the cluster.
+      # Commits made with GITHUB_TOKEN do not start another pipeline.
+      - name: Commit the tested image tag
+        run: ./scripts/ci/release.sh "$IMAGE_TAG"

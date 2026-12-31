@@ -1,0 +1,99 @@
+{{- $name := printf "shop-%s" .Values.environment }}
+# 1. cert-manager proves control of the domain through a DNS record.
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata:
+  name: {{ $name }}
+spec:
+  acme:
+    server: {{ get .Values.servers .Values.environment | required "environment must be staging or production" }}
+    privateKeySecretRef: { name: {{ $name }}-account }
+    solvers:
+      - dns01:
+          route53: { region: {{ .Values.region }} }
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: {{ $name }}
+spec:
+  secretName: {{ $name }}
+  dnsNames: [{{ .Values.host }}]
+  issuerRef: { kind: Issuer, name: {{ $name }} }
+  privateKey: { algorithm: RSA, size: 2048, rotationPolicy: Always }
+---
+# 2. ACM wants the certificate and its chain separately, but cert-manager stores
+# them in one field. External Secrets reads that Secret and writes the parts.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: certificate-reader
+automountServiceAccountToken: false
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: certificate-reader
+rules:
+  - apiGroups: [""]
+    resources: [secrets]
+    resourceNames: [{{ $name }}]
+    verbs: [get]
+  - apiGroups: [authorization.k8s.io]
+    resources: [selfsubjectrulesreviews]
+    verbs: [create]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: certificate-reader
+roleRef: { apiGroup: rbac.authorization.k8s.io, kind: Role, name: certificate-reader }
+subjects:
+  - { kind: ServiceAccount, name: certificate-reader, namespace: {{ .Release.Namespace }} }
+---
+apiVersion: external-secrets.io/v1
+kind: SecretStore
+metadata:
+  name: certificate
+spec:
+  provider:
+    kubernetes:
+      remoteNamespace: {{ .Release.Namespace }}
+      server:
+        caProvider: { type: ConfigMap, name: kube-root-ca.crt, key: ca.crt }
+      auth:
+        serviceAccount: { name: certificate-reader }
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: {{ $name }}-acm
+spec:
+  refreshInterval: 5m
+  secretStoreRef: { kind: SecretStore, name: certificate }
+  target:
+    name: {{ $name }}-acm
+    template:
+      data:
+        certificate: '{{ `{{ .bundle | filterCertChain "leaf" }}` }}'
+        chain: '{{ `{{ .bundle | filterCertChain "intermediate" }}` }}'
+        key: '{{ `{{ .key }}` }}'
+  data:
+    - { secretKey: bundle, remoteRef: { key: {{ $name }}, property: tls.crt } }
+    - { secretKey: key, remoteRef: { key: {{ $name }}, property: tls.key } }
+{{- if eq .Values.environment "production" }}
+---
+# 3. The AWS controller imports the parts into ACM. The load balancer finds the
+# certificate there by host name.
+apiVersion: acm.services.k8s.aws/v1alpha1
+kind: Certificate
+metadata:
+  name: {{ $name }}
+spec:
+  certificate: { name: {{ $name }}-acm, key: certificate }
+  certificateChain: { name: {{ $name }}-acm, key: chain }
+  privateKey: { name: {{ $name }}-acm, key: key }
+  tags:
+    # The controller's AWS role may only touch certificates with this tag.
+    - { key: Project, value: microshop }
+{{- end }}

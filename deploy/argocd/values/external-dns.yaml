@@ -1,0 +1,15 @@
+provider: { name: aws }
+env:
+  - { name: AWS_DEFAULT_REGION, value: eu-north-1 }
+sources: [ingress]
+domainFilters: [yousef-usama-cloud.click]
+# sync also removes the shop's records when the Ingress is deleted. Records without
+# this owner's TXT record are never touched, and the AWS role allows only "shop".
+policy: sync
+registry: txt
+txtOwnerId: microshop
+txtPrefix: _externaldns.
+serviceAccount: { name: external-dns }
+resources:
+  requests: { cpu: 10m, memory: 48Mi }
+  limits: { memory: 128Mi }

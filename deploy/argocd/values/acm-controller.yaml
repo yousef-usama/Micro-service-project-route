@@ -1,0 +1,5 @@
+# Imports the shop's certificate into AWS Certificate Manager.
+aws: { region: eu-north-1 }
+serviceAccount: { name: ack-acm-controller }
+reconcile:
+  resources: [Certificate]

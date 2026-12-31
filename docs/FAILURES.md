@@ -260,6 +260,17 @@ CodeRabbit reviews each pull request. These are all its findings so far. Each wa
 | 10 | One error message skipped the filter for private values | Fixed |
 | 10 | A cancelled plan job could leave the state locked | Fixed: a plan that is only shown takes no lock |
 | 10 | This page did not say exactly what the plan ID leaves out (two findings) | Fixed |
+| 11 | cert-manager would have ignored its AWS role, so no certificate could be issued ([screenshot](evidence/screenshots/failure-17-review-cert-manager.png)) | Fixed: the option is off by default and is now set |
+| 11 | Switching from the staging to the production certificate could leave the staging one on the load balancer | Fixed: the staging one never goes to AWS |
+| 11 | Running an old pipeline again would have replaced a newer version in production | Fixed: only newer commits are released |
+| 11 | The teardown script skipped its cleanup when it was run a second time | Fixed: every step can be repeated |
+| 11 | The teardown script took a failed AWS request for "nothing left" | Fixed: it stops |
+| 11 | The teardown script would have waited for similar DNS names, such as `workshop` | Fixed: exact names |
+| 11 | The upload script replaced Grafana's password when it could not read the old one | Fixed: it stops |
+| 11 | Reverting a release would have started a pipeline that releases the same code again | Fixed: such a change starts no pipeline |
+| 11 | The teardown could not continue after Terraform had removed the administrator's access | Fixed: Terraform's state shows how far it got |
+| 11 | AWS keeps the first certificate after a renewal | Not fixed: the environment runs for only a few days. Listed under known limits |
+| 11 | The teardown could skip the check for leftovers when the administrator's access was missing for another reason | Fixed: it always checks before it deletes |
 
 ## Smaller problems
 
@@ -270,6 +281,8 @@ CodeRabbit reviews each pull request. These are all its findings so far. Each wa
 | A test run on Kubernetes failed completely within milliseconds | An earlier port-forward was still closing on the same port | Run again with the port free: all 24 tests passed |
 | Prometheus disappeared right after it was installed again on minikube | The old object was still being deleted, and the new one was removed with it | Installed again after the deletion had finished |
 | One of three plans started at the same time failed | Only one plan can hold the state lock. This is the protection working | Plans that are only shown no longer take the lock |
+| The script that uploads the secrets to AWS stopped in its first test | The secret files have no line break at the end, so `jq` joined them into one | Each file is read separately. Found with a fake `aws` command, before any upload |
+| The teardown script would have failed at `terraform destroy` | It turned off input, but Terraform still wanted a confirmation. It also did not wait for the DNS records | Found by rereading. It now asks once itself and waits for the records |
 
 ## A failure on purpose
 

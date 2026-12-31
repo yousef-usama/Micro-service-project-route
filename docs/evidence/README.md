@@ -210,6 +210,20 @@ The ID in the first line identifies this exact plan. The apply workflow accepts 
 
 ![The production plan](screenshots/terraform-06-plan.png)
 
+## EKS
+
+### Rehearsal without AWS
+
+Argo CD installs the platform on a local test cluster. `acm-controller` and `platform` need real AWS access, so they are not healthy here, and the shop waits for them.
+
+![Argo CD applications on the test cluster](screenshots/eks-01-gitops-rehearsal.png)
+
+### Certificate path
+
+A test certificate authority stands in for Let's Encrypt. The certificate is split into the three parts that ACM needs, and they match.
+
+![The certificate and its parts](screenshots/eks-02-certificate-parts.png)
+
 ## The app
 
 ### Shop

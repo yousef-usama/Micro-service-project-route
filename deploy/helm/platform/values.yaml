@@ -1,0 +1,6 @@
+region: eu-north-1
+# Names in AWS Secrets Manager, created by infra/terraform/modules/secrets.
+secrets:
+  app: microshop/app
+  ghcrPull: microshop/ghcr-pull
+  grafanaAdmin: microshop/grafana-admin

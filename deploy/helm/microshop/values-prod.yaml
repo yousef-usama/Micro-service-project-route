@@ -1,0 +1,31 @@
+# Production on EKS. The pipeline commits image.tag after every tested release, and
+# Argo CD deploys it.
+image:
+  tag: 0fff766dfea7909c0862bbd7fe6fd195bfb7b0c6
+# Pinned separately, so an app release does not restart the databases.
+postgres:
+  tag: 0fff766dfea7909c0862bbd7fe6fd195bfb7b0c6
+  storageClassName: gp3
+redis:
+  tag: 0fff766dfea7909c0862bbd7fe6fd195bfb7b0c6
+  storageClassName: gp3
+ingress:
+  enabled: true
+  className: alb
+  host: shop.yousef-usama-cloud.click
+  annotations:
+    alb.ingress.kubernetes.io/scheme: internet-facing
+    alb.ingress.kubernetes.io/target-type: ip
+    alb.ingress.kubernetes.io/listen-ports: '[{"HTTP": 80}, {"HTTPS": 443}]'
+    alb.ingress.kubernetes.io/ssl-redirect: "443"
+    alb.ingress.kubernetes.io/ssl-policy: ELBSecurityPolicy-TLS13-1-2-2021-06
+    alb.ingress.kubernetes.io/healthcheck-path: /health
+    alb.ingress.kubernetes.io/target-group-attributes: deregistration_delay.timeout_seconds=15
+    alb.ingress.kubernetes.io/load-balancer-attributes: routing.http.drop_invalid_header_fields.enabled=true
+networkPolicy:
+  # The load balancer's subnets: the public ones in infra/terraform/modules/vpc.
+  gatewayFrom:
+    - ipBlock: { cidr: 10.20.0.0/20 }
+    - ipBlock: { cidr: 10.20.16.0/20 }
+monitoring:
+  enabled: true

@@ -6,3 +6,47 @@ environment: prod
 monitoring:
   enabled: true
   chartVersion: 96.14.1
+# Off on minikube. scripts/cluster-up.sh sets these on EKS. The account and network
+# IDs are not committed.
+aws:
+  enabled: false
+  region: eu-north-1
+  accountId: ""
+  vpcId: ""
+# role is the AWS role without its microshop- prefix (infra/terraform/envs/prod/service-accounts.tf).
+controllers:
+  cert-manager:
+    wave: "-6" # first: the load balancer controller gets its webhook certificate from it
+    namespace: cert-manager
+    repoURL: https://charts.jetstack.io
+    chart: cert-manager
+    version: v1.22.0
+    role: cert-manager
+  aws-load-balancer-controller:
+    wave: "-5"
+    namespace: kube-system
+    repoURL: https://aws.github.io/eks-charts
+    chart: aws-load-balancer-controller
+    version: 3.8.0
+    role: load-balancer-controller
+  external-dns:
+    wave: "-5"
+    namespace: external-dns
+    repoURL: https://kubernetes-sigs.github.io/external-dns
+    chart: external-dns
+    version: 1.24.0
+    role: external-dns
+  external-secrets:
+    wave: "-5"
+    namespace: external-secrets
+    repoURL: https://charts.external-secrets.io
+    chart: external-secrets
+    version: 3.0.0
+    role: external-secrets
+  acm-controller:
+    wave: "-5"
+    namespace: ack-system
+    repoURL: public.ecr.aws/aws-controllers-k8s
+    chart: acm-chart
+    version: 1.13.0
+    role: acm-controller

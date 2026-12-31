@@ -1,0 +1,4 @@
+apiVersion: v2
+name: platform
+description: Storage class and the secrets that External Secrets copies from AWS
+version: 0.1.0

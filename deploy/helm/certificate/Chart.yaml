@@ -1,0 +1,4 @@
+apiVersion: v2
+name: certificate
+description: A Let's Encrypt certificate for the shop, imported into ACM for the load balancer
+version: 0.1.0

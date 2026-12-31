@@ -224,6 +224,24 @@ A test certificate authority stands in for Let's Encrypt. The certificate is spl
 
 ![The certificate and its parts](screenshots/eks-02-certificate-parts.png)
 
+### Running on EKS
+
+Everything is installed. Only the shop is still "Progressing": it gets its load balancer with the production certificate.
+
+![Applications on EKS](screenshots/eks-03-applications.png)
+
+![The shop's pods and secrets on EKS](screenshots/eks-04-pods.png)
+
+### Staging certificate
+
+![The staging certificate from Let's Encrypt](screenshots/eks-05-staging-certificate.png)
+
+### Network rules
+
+All 25 checks pass on EKS.
+
+![Network rules on EKS](screenshots/eks-06-network-policies.png)
+
 ## The app
 
 ### Shop

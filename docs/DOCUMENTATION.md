@@ -343,7 +343,8 @@ The Terraform code for the AWS version. Nothing has been created in AWS yet.
 | `modules/state-backend`, `modules/github-oidc` | Used by `bootstrap/` |
 
 - **State** is in a private, versioned S3 bucket with S3-native locking.
-- **No AWS keys in GitHub.** The pipeline gets short-lived tokens through OIDC. Pull requests get a read-only role. Changes need approval in the `production` environment.
+- **No AWS keys in GitHub.** `bootstrap/` prepares two roles that a later plan and apply workflow will use through OIDC, with short-lived tokens: a read-only role for pull requests, and one for changes that only works from the `production` environment. That environment needs required reviewers in the GitHub settings, or changes would run without approval. The current workflow uses neither role.
+- **Another project shares this AWS account.** The roles for changes, load balancers, certificates and DNS are limited to this project's tag, network or host name. The remaining gaps are noted next to the policies.
 - **The Kubernetes API** accepts only the administrator's address, and the pipeline has no access inside the cluster.
 - **One node**, to stay within the budget. Replicas survive a crashed pod, but not the loss of the node.
 

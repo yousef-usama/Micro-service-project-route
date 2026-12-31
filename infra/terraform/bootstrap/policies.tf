@@ -7,9 +7,12 @@
 
 locals {
   iam_prefix = "arn:aws:iam::${local.account_id}"
+  ec2_prefix = "arn:aws:ec2:${var.region}:${local.account_id}"
   eks_prefix = "arn:aws:eks:${var.region}:${local.account_id}"
   own_tag    = { StringEquals = { "aws:ResourceTag/Project" = "microshop" } }
-  in_region  = { StringEquals = { "aws:RequestedRegion" = var.region } }
+  # Also true for a resource without the tag.
+  not_own_tag = { StringNotEquals = { "aws:ResourceTag/Project" = "microshop" } }
+  in_region   = { StringEquals = { "aws:RequestedRegion" = var.region } }
 
   state_statements = [
     {
@@ -86,10 +89,39 @@ locals {
       Condition = local.in_region
     },
     {
+      # A new resource has no tag yet, so the statement above cannot require one.
+      # These two keep new resources out of the other project's network.
+      Sid    = "KeepOutOfOtherVpcs"
+      Effect = "Deny"
+      Action = [
+        "ec2:CreateNatGateway",
+        "ec2:CreateRouteTable",
+        "ec2:CreateSubnet",
+        "ec2:CreateVpcEndpoint",
+      ]
+      Resource  = "${local.ec2_prefix}:vpc/*"
+      Condition = local.not_own_tag
+    },
+    {
+      Sid    = "KeepOutOfOtherSubnets"
+      Effect = "Deny"
+      Action = [
+        "ec2:CreateNatGateway",
+        "ec2:CreateVpcEndpoint",
+        "ec2:RunInstances",
+      ]
+      Resource = [
+        "${local.ec2_prefix}:elastic-ip/*",
+        "${local.ec2_prefix}:route-table/*",
+        "${local.ec2_prefix}:subnet/*",
+      ]
+      Condition = local.not_own_tag
+    },
+    {
       Sid      = "TagOnCreate"
       Effect   = "Allow"
       Action   = "ec2:CreateTags"
-      Resource = "arn:aws:ec2:${var.region}:${local.account_id}:*/*"
+      Resource = "${local.ec2_prefix}:*/*"
       Condition = {
         StringEquals = {
           "ec2:CreateAction" = [
@@ -136,7 +168,7 @@ locals {
         "ec2:ReplaceRoute",
         "ec2:ReplaceRouteTableAssociation",
       ]
-      Resource  = "arn:aws:ec2:${var.region}:${local.account_id}:*/*"
+      Resource  = "${local.ec2_prefix}:*/*"
       Condition = local.own_tag
     },
     {
@@ -203,7 +235,10 @@ locals {
       }
     },
     {
-      # Not GetSecretValue or PutSecretValue: the pipeline never sees a value.
+      # The pipeline cannot read a value or change an existing secret's value. IAM
+      # cannot stop CreateSecret from including one, so a replaced secret could
+      # hold a value the pipeline chose. Without UpdateSecret, a new description
+      # has to be applied from a laptop.
       Sid    = "ManageSecretContainers"
       Effect = "Allow"
       Action = [
@@ -211,7 +246,6 @@ locals {
         "secretsmanager:DeleteSecret",
         "secretsmanager:TagResource",
         "secretsmanager:UntagResource",
-        "secretsmanager:UpdateSecret",
       ]
       Resource = "arn:aws:secretsmanager:${var.region}:${local.account_id}:secret:microshop/*"
     },

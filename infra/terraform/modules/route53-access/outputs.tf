@@ -13,12 +13,15 @@ output "external_dns_policy_json" {
       Action   = "route53:ChangeResourceRecordSets"
       Resource = local.zone_arn
       Condition = {
-        "ForAllValues:StringLike" = {
-          # ExternalDNS puts the record type before the name, as in a-shop or cname-shop.
+        "ForAllValues:StringEquals" = {
+          # ExternalDNS puts the record type before the name. A wildcard would also
+          # match other hosts, such as a-other-shop.
           "route53:ChangeResourceRecordSetsNormalizedRecordNames" = [
             local.fqdn,
             "${var.txt_prefix}${local.fqdn}",
-            "${var.txt_prefix}*-${local.fqdn}",
+            "${var.txt_prefix}a-${local.fqdn}",
+            "${var.txt_prefix}aaaa-${local.fqdn}",
+            "${var.txt_prefix}cname-${local.fqdn}",
           ]
         }
         Null = { "route53:ChangeResourceRecordSetsNormalizedRecordNames" = "false" }

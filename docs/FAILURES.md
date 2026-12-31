@@ -15,6 +15,7 @@ What went wrong while building this project, why, and how it was fixed. The fail
 | 9 | [Grafana never becomes ready and slows the whole cluster](#9-grafana-never-becomes-ready-and-slows-the-whole-cluster) | GitOps rehearsal | Yes |
 | 10 | [Argo CD does not apply the fix](#10-argo-cd-does-not-apply-the-fix) | GitOps rehearsal | Yes |
 | 11 | [Notification service stays broken after a rollback](#11-notification-service-stays-broken-after-a-rollback) | Rollback test | Yes |
+| 12 | [The product-service image becomes public](#12-the-product-service-image-becomes-public) | Pipeline privacy check | No |
 
 ## 1. Official Postgres and Redis images fail the vulnerability gate
 
@@ -172,6 +173,18 @@ Kubernetes wants the good image, but the pod still has the broken one:
 After the fix, every pod is back on the good release:
 
 ![After the fix, every pod is back on the good release](evidence/screenshots/gitops-06-rollback.png)
+
+## 12. The product-service image becomes public
+
+**Where:** [Pipeline run on `main`](https://github.com/yousef-usama/Micro-service-project-route/actions/runs/52949718134) after pull request 8, 31 December
+
+- **What happened:** The same as failure 8, with another image. `microshop-product-service` was private at 08:23 UTC, and public when the pipeline pushed to it at 10:45. The stricter check from failure 8 stopped the pipeline before the deployment.
+- **Cause:** **Unknown.** GitHub's documentation says only an administrator of a package can change its visibility. The account owner checked the account and found nothing unusual, and nothing in the pipeline or scripts changes visibility.
+- **Fix:** The package was deleted and republished as private. This does not remove the cause, so it could happen again. The pipeline would catch it on its next run.
+
+One of the seven images is public, so the push job failed and the deployment was skipped:
+
+![One of the seven images is public](evidence/screenshots/failure-12-product-service-public.png)
 
 ## A failure on purpose
 

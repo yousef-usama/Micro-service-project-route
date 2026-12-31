@@ -2,6 +2,8 @@
 data "aws_caller_identity" "current" {}
 
 locals {
+  certificates = "arn:aws:acm:${var.region}:${data.aws_caller_identity.current.account_id}:certificate/*"
+
   service_accounts = {
     vpc-cni = {
       namespace          = "kube-system"
@@ -16,9 +18,14 @@ locals {
       managed_policy_arn = "arn:aws:iam::aws:policy/service-role/AmazonEBSCSIDriverPolicy"
     }
     load-balancer-controller = {
-      namespace          = "kube-system"
-      service_account    = "aws-load-balancer-controller"
-      policy_json        = file("${path.module}/policies/aws-load-balancer-controller.json")
+      namespace       = "kube-system"
+      service_account = "aws-load-balancer-controller"
+      # The upstream policy, with security group rules limited to our own VPC.
+      # Not templatefile(): Checkov then skips checks on the modules without a warning.
+      policy_json = replace(
+        file("${path.module}/policies/aws-load-balancer-controller.json"), "VPC_ARN",
+        "arn:aws:ec2:${var.region}:${data.aws_caller_identity.current.account_id}:vpc/${module.vpc.vpc_id}"
+      )
       managed_policy_arn = null
     }
     external-dns = {
@@ -42,21 +49,37 @@ locals {
     acm-controller = {
       namespace       = "ack-system"
       service_account = "ack-acm-controller"
+      # The Certificate resource in the cluster must set the tag Project=microshop.
       policy_json = jsonencode({
         Version = "2012-10-17"
         Statement = [
           {
+            # A first import, which sets the tag. ACM has no condition that limits
+            # tagging to new certificates, so this could also tag an existing one.
+            Sid       = "ImportWithTag"
+            Effect    = "Allow"
+            Action    = ["acm:AddTagsToCertificate", "acm:ImportCertificate"]
+            Resource  = local.certificates
+            Condition = { StringEquals = { "aws:RequestTag/Project" = "microshop" } }
+          },
+          {
+            # Renewals import again without tags, so they need the existing tag.
+            Sid    = "ChangeOwnCertificates"
             Effect = "Allow"
             Action = [
               "acm:AddTagsToCertificate",
               "acm:DeleteCertificate",
-              "acm:DescribeCertificate",
               "acm:ImportCertificate",
-              "acm:ListTagsForCertificate",
               "acm:RemoveTagsFromCertificate",
               "acm:UpdateCertificateOptions",
             ]
-            Resource = "arn:aws:acm:${var.region}:${data.aws_caller_identity.current.account_id}:certificate/*"
+            Resource  = local.certificates
+            Condition = { StringEquals = { "aws:ResourceTag/Project" = "microshop" } }
+          },
+          {
+            Effect   = "Allow"
+            Action   = ["acm:DescribeCertificate", "acm:ListTagsForCertificate"]
+            Resource = local.certificates
           },
           {
             Effect   = "Allow"

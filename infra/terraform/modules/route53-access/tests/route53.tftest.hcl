@@ -13,8 +13,9 @@ run "external_dns_policy" {
   assert {
     condition = one([
       for s in jsondecode(output.external_dns_policy_json).Statement : s if s.Action == "route53:ChangeResourceRecordSets"
-      ]).Condition["ForAllValues:StringLike"]["route53:ChangeResourceRecordSetsNormalizedRecordNames"] == [
-      "shop.example.com", "_externaldns.shop.example.com", "_externaldns.*-shop.example.com",
+      ]).Condition["ForAllValues:StringEquals"]["route53:ChangeResourceRecordSetsNormalizedRecordNames"] == [
+      "shop.example.com", "_externaldns.shop.example.com",
+      "_externaldns.a-shop.example.com", "_externaldns.aaaa-shop.example.com", "_externaldns.cname-shop.example.com",
     ]
     error_message = "ExternalDNS may only change the shop's records."
   }

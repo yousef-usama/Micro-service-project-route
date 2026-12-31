@@ -85,7 +85,12 @@
                 "ec2:AuthorizeSecurityGroupIngress",
                 "ec2:RevokeSecurityGroupIngress"
             ],
-            "Resource": "*"
+            "Resource": "*",
+            "Condition": {
+                "ArnEquals": {
+                    "ec2:Vpc": "VPC_ARN"
+                }
+            }
         },
         {
             "Effect": "Allow",

@@ -58,6 +58,22 @@ run "whole_stack" {
     error_message = "The shop's own pods must have no AWS permissions."
   }
   assert {
+    condition = alltrue([
+      for s in jsondecode(local.service_accounts["load-balancer-controller"].policy_json).Statement :
+      can(s.Condition.ArnEquals["ec2:Vpc"]) || can(s.Condition.Null["aws:ResourceTag/elbv2.k8s.aws/cluster"])
+      if s.Effect == "Allow" && length([for a in flatten([s.Action]) : a if can(regex("^ec2:(Authorize|Revoke|DeleteSecurityGroup)", a))]) > 0
+    ])
+    error_message = "The load balancer controller may change security groups only in our VPC, or its own ones."
+  }
+  assert {
+    condition = alltrue([
+      for s in jsondecode(local.service_accounts["acm-controller"].policy_json).Statement :
+      contains([for tags in values(try(s.Condition.StringEquals, {})) : tags], "microshop")
+      if length([for a in flatten([s.Action]) : a if !can(regex("^acm:(Describe|List)", a))]) > 0
+    ])
+    error_message = "The certificate controller may change only certificates with this project's tag."
+  }
+  assert {
     condition     = length(jsonencode(jsondecode(local.service_accounts["load-balancer-controller"].policy_json))) < 10240
     error_message = "The load balancer policy is too long for an inline policy."
   }

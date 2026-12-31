@@ -7,6 +7,7 @@ image:
   pullSecret: ghcr-pull
 
 # Kubernetes Secret with: db_password redis_password jwt_secret internal_token admin_password
+# and, if monitoring is enabled, metrics_password
 secretName: microshop-secrets
 
 adminEmail: admin@shop.local
@@ -87,3 +88,12 @@ networkPolicy:
   enabled: true
   # NetworkPolicy peers allowed to reach the gateway (the ingress only).
   gatewayFrom: []
+
+# Needs the Prometheus Operator (installed by Argo CD, see deploy/argocd).
+monitoring:
+  enabled: false
+  sqlExporterImage: burningalchemist/sql_exporter:0.25.1@sha256:21cf06c86f50b742ba43e2230d7c7f01c528a730ac8ce144cc0e007c3f43c83c
+  redisExporterImage: oliver006/redis_exporter:v1.101.1@sha256:fc7bcb37a53b0e2d29f5714d7fb7bc34a6fc43384e47dd2a9e3d85a14777806c
+  resources:
+    requests: { cpu: 10m, memory: 32Mi }
+    limits: { cpu: 200m, memory: 96Mi }

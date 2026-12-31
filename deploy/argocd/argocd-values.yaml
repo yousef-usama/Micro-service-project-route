@@ -1,0 +1,39 @@
+# Argo CD itself. Not reachable from outside: use kubectl port-forward.
+global:
+  networkPolicy:
+    create: true
+configs:
+  params:
+    server.insecure: true # TLS is not needed over a port-forward
+  cm:
+    timeout.reconciliation: 60s
+    # Needed for sync waves between applications.
+    resource.customizations.health.argoproj.io_Application: |
+      hs = {}
+      hs.status = "Progressing"
+      hs.message = ""
+      if obj.status ~= nil and obj.status.health ~= nil then
+        hs.status = obj.status.health.status
+        if obj.status.health.message ~= nil then hs.message = obj.status.health.message end
+      end
+      return hs
+controller:
+  metrics: { enabled: true }
+  resources:
+    requests: { cpu: 50m, memory: 256Mi }
+    limits: { memory: 768Mi }
+repoServer:
+  resources:
+    requests: { cpu: 20m, memory: 96Mi }
+    limits: { memory: 512Mi }
+server:
+  resources:
+    requests: { cpu: 10m, memory: 64Mi }
+    limits: { memory: 256Mi }
+redis:
+  resources:
+    requests: { cpu: 10m, memory: 32Mi }
+    limits: { memory: 128Mi }
+applicationSet: { replicas: 0 }
+notifications: { enabled: false }
+dex: { enabled: false }

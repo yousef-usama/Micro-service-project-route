@@ -1,0 +1,13 @@
+# GitOps rehearsal on minikube: like production, but small and without an Ingress.
+image:
+  tag: "" # set by the rehearsal's git commits
+autoscaling:
+  enabled: false
+services:
+  gateway: { replicas: 1 }
+  user-service: { replicas: 1 }
+  product-service: { replicas: 1 }
+  order-service: { replicas: 1 }
+  notification-service: { replicas: 1 }
+monitoring:
+  enabled: true

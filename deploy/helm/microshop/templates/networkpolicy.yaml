@@ -91,6 +91,10 @@ spec:
             matchLabels: {{- include "microshop.selector" (dict "root" $root "name" $name) | nindent 14 }}
         {{- end }}
         {{- end }}
+        {{- if $root.Values.monitoring.enabled }}
+        - podSelector:
+            matchLabels: {{- include "microshop.selector" (dict "root" $root "name" "metrics-exporter") | nindent 14 }}
+        {{- end }}
       ports:
         - { protocol: TCP, port: 5432 }
 ---
@@ -107,6 +111,10 @@ spec:
         {{- range $name, $svc := $services }}
         - podSelector:
             matchLabels: {{- include "microshop.selector" (dict "root" $root "name" $name) | nindent 14 }}
+        {{- end }}
+        {{- if $root.Values.monitoring.enabled }}
+        - podSelector:
+            matchLabels: {{- include "microshop.selector" (dict "root" $root "name" "metrics-exporter") | nindent 14 }}
         {{- end }}
       ports:
         - { protocol: TCP, port: 6379 }

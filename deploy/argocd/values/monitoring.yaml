@@ -1,0 +1,49 @@
+# Prometheus and Grafana, sized for one small node. Not reachable from outside.
+fullnameOverride: monitoring
+# These run where Prometheus cannot reach them, on EKS and on minikube.
+kubeControllerManager: { enabled: false }
+kubeScheduler: { enabled: false }
+kubeProxy: { enabled: false }
+kubeEtcd: { enabled: false }
+# Alerts are shown in Prometheus. No email or chat receiver is configured.
+alertmanager: { enabled: false }
+prometheusOperator:
+  resources:
+    requests: { cpu: 10m, memory: 64Mi }
+    limits: { memory: 192Mi }
+prometheus:
+  prometheusSpec:
+    retention: 5d
+    retentionSize: 3GB
+    scrapeInterval: 30s
+    # Also read ServiceMonitors and rules that other charts create.
+    serviceMonitorSelectorNilUsesHelmValues: false
+    ruleSelectorNilUsesHelmValues: false
+    resources:
+      requests: { cpu: 50m, memory: 384Mi }
+      limits: { memory: 1Gi }
+  additionalServiceMonitors:
+    - name: argocd
+      namespaceSelector: { matchNames: [argocd] }
+      selector:
+        matchLabels: { app.kubernetes.io/component: application-controller }
+      endpoints:
+        - port: http-metrics
+grafana:
+  admin: { existingSecret: grafana-admin, userKey: username, passwordKey: password }
+  defaultDashboardsEnabled: false
+  grafana.ini:
+    analytics: { check_for_updates: false, reporting_enabled: false }
+  sidecar:
+    dashboards: { searchNamespace: ALL }
+  resources:
+    requests: { cpu: 20m, memory: 128Mi }
+    limits: { memory: 384Mi }
+kube-state-metrics:
+  resources:
+    requests: { cpu: 10m, memory: 32Mi }
+    limits: { memory: 128Mi }
+prometheus-node-exporter:
+  resources:
+    requests: { cpu: 10m, memory: 16Mi }
+    limits: { memory: 64Mi }

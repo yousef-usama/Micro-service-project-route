@@ -15,6 +15,9 @@ spec:
   {{- end }}
   {{- if $svc.stateful }}
   serviceName: {{ $name }}
+  # With the default, OrderedReady, a pod stuck on a broken release is never
+  # replaced, not even after a rollback. See docs/FAILURES.md.
+  podManagementPolicy: Parallel
   {{- else }}
   strategy:
     type: RollingUpdate
@@ -37,10 +40,9 @@ spec:
           whenUnsatisfiable: ScheduleAnyway
           labelSelector:
             matchLabels: {{- include "microshop.selector" $ctx | nindent 14 }}
-      {{- if and $svc.database (not $svc.stateful) }}
+      {{- if $svc.database }}
       initContainers:
         # Creates tables and seed data one replica at a time (see docker/init-db.js).
-        # The StatefulSet needs no lock: its pods already start in order.
         - name: init-db
           image: {{ $image }}
           imagePullPolicy: {{ $root.Values.image.pullPolicy }}

@@ -5,6 +5,9 @@ global:
 configs:
   params:
     server.insecure: true # TLS is not needed over a port-forward
+    # By default a sync waits forever for a broken version to become healthy, and
+    # newer commits with the fix are not applied. See retry.refresh in the applications.
+    controller.sync.timeout.seconds: "600"
   cm:
     timeout.reconciliation: 60s
     # Needed for sync waves between applications.

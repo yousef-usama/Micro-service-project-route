@@ -19,4 +19,4 @@ spec:
   syncPolicy:
     automated: { prune: true, selfHeal: true }
     syncOptions: [ServerSideApply=true]
-    retry: { limit: 5, backoff: { duration: 10s, factor: 2, maxDuration: 2m } }
+    retry: { limit: 5, refresh: true, backoff: { duration: 10s, factor: 2, maxDuration: 2m } }

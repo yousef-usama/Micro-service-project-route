@@ -47,5 +47,6 @@ spec:
         - { name: environment, value: "$ENVIRONMENT" }
   syncPolicy:
     automated: { prune: true, selfHeal: true }
+    retry: { limit: 5, refresh: true, backoff: { duration: 10s, factor: 2, maxDuration: 2m } }
 YAML
 echo "done: kubectl -n argocd get applications"

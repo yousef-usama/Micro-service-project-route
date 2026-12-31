@@ -106,7 +106,7 @@ After the fix, all 24 tests run:
 **Where:** [Run on `main`](https://github.com/yousef-usama/Micro-service-project-route/actions/runs/52924907671), 31 December
 
 - **What happened:** GHCR answered "access denied" while the software list (SBOM) for `microshop-postgres` was being attached. The run stopped before the Redis image and the deployment.
-- **Cause:** **Not confirmed.** The same job had pushed and signed that image seconds earlier, and the repository still had Write access, so a brief GHCR fault is the most likely explanation.
+- **Cause:** **Not confirmed.** The same job had pushed and signed that image seconds earlier, and the repository still had Write access, so a brief GHCR fault is the most likely explanation. The next run hit a different GHCR error ("blob unknown to registry") that went away on a retry.
 - **Fix:** [Pull request 6](https://github.com/yousef-usama/Micro-service-project-route/pull/6) tries registry uploads and signatures up to three times.
 
 The failed run:
@@ -122,7 +122,7 @@ The registry's error:
 **Where:** Found after the same run, 31 December
 
 - **What happened:** `microshop-gateway` was private when the pipeline checked it at 07:44 UTC, and listed as public about three minutes later. The other six stayed private.
-- **Cause:** **Unknown.** Nothing in the pipeline or scripts changes visibility, and nobody changed the setting on purpose.
+- **Cause:** **Unknown.** Nothing in the pipeline or scripts changes visibility, and nobody changed the setting on purpose. The account's security log shows no sign-in or new token at that time, but it doesn't record package changes, so it can't settle the question.
 - **Fix:** The package was deleted and republished as private. [Pull request 6](https://github.com/yousef-usama/Micro-service-project-route/pull/6) makes the check stricter: it asks GHCR for anonymous access, which reveals a public package before its image can be downloaded, and it checks all seven images again at the end. A change after the pipeline has finished would still go unnoticed.
 
 The gateway is listed as public (saved output):

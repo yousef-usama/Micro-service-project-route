@@ -180,6 +180,22 @@ The orders come from `scripts/demo-orders.mjs` and the test suite. Each demo run
 
 ![The low stock alert fires](screenshots/gitops-02-low-stock-alert.png)
 
+## AWS infrastructure
+
+These checks run without an AWS account. Nothing has been created in AWS yet.
+
+### Terraform is formatted and valid
+
+![Terraform is formatted and valid](screenshots/terraform-01-validate.png)
+
+### Checkov rejects an insecure example and passes the real code
+
+![Checkov rejects an insecure example and passes the real code](screenshots/terraform-02-checkov.png)
+
+### Module tests pass
+
+![Module tests pass](screenshots/terraform-03-tests.png)
+
 ## The app
 
 ### Shop

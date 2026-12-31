@@ -99,7 +99,7 @@ Needs Node 20+, PostgreSQL 14+ binaries and `redis-server` on the PATH (run as a
 ./scripts/run-local.sh --test    # same, then runs the API/integration suite
 ```
 
-This mode is for local development only. Its admin account is `admin@shop.local` / `admin123`, unless you set `ADMIN_PASSWORD` before the first start.
+This mode is for local development only. Its default admin account is `admin@shop.local` / `admin123`. To change it, set `ADMIN_EMAIL` and `ADMIN_PASSWORD` before the first start.
 
 ## Tests
 

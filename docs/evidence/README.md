@@ -182,7 +182,7 @@ The orders come from `scripts/demo-orders.mjs` and the test suite. Each demo run
 
 ## AWS infrastructure
 
-These checks run without an AWS account. Nothing has been created in AWS yet.
+The first three checks run without an AWS account. The account ID is hidden in the screenshots.
 
 ### Terraform is formatted and valid
 
@@ -195,6 +195,20 @@ These checks run without an AWS account. Nothing has been created in AWS yet.
 ### Module tests pass
 
 ![Module tests pass](screenshots/terraform-03-tests.png)
+
+### The bootstrap resources exist, and the state bucket is private
+
+![The bootstrap resources exist, and the state bucket is private](screenshots/terraform-04-bootstrap.png)
+
+### The production environment needs approval and allows only main
+
+![The production environment needs approval and allows only main](screenshots/terraform-05-environment.png)
+
+### The production plan
+
+The ID in the first line identifies this exact plan. The apply workflow accepts no other.
+
+![The production plan](screenshots/terraform-06-plan.png)
 
 ## The app
 

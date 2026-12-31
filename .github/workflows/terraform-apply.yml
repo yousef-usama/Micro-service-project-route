@@ -1,0 +1,47 @@
+# Changes the production infrastructure. Started by hand, from main only, and waits
+# for approval in the production environment before it gets AWS access.
+# Use the ID of the plan you reviewed: a different plan is not applied.
+name: Terraform apply
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: Show a new plan, or apply it
+        type: choice
+        options: [plan, apply]
+        default: plan
+      plan_id:
+        description: "For apply: the ID of the plan you reviewed, such as 50/0/0-0123456789ab"
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: terraform-apply
+  cancel-in-progress: false
+
+jobs:
+  production:
+    name: Production (${{ inputs.action }})
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    environment: production
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with: { terraform_version: 1.15.4, terraform_wrapper: false }
+      - run: ./scripts/ci/terraform-live.sh "$ACTION" "$PLAN_ID"
+        env:
+          ACTION: ${{ inputs.action }}
+          PLAN_ID: ${{ inputs.plan_id }}
+          AWS_REGION: eu-north-1
+          AWS_ROLE_ARN: ${{ secrets.AWS_APPLY_ROLE_ARN }}
+          TF_STATE_BUCKET: ${{ secrets.TF_STATE_BUCKET }}
+          TF_VAR_admin_principal_arn: ${{ secrets.TF_ADMIN_PRINCIPAL_ARN }}
+          TF_VAR_api_allowed_cidrs: ${{ secrets.TF_API_ALLOWED_CIDRS }}

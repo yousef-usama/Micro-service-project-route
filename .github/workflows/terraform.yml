@@ -1,12 +1,12 @@
-# Checks the Terraform code. These jobs need no AWS account and no secrets.
+# Checks the Terraform code. Only the plan job uses AWS, with a read-only role.
 name: Terraform
 
 on:
   pull_request:
     paths: &paths
       - infra/terraform/**
-      - scripts/ci/terraform.sh
-      - .github/workflows/terraform.yml
+      - scripts/ci/terraform*.sh
+      - .github/workflows/terraform*.yml
   push:
     branches: [main]
     paths: *paths
@@ -64,3 +64,27 @@ jobs:
       - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
         with: { terraform_version: "${{ env.TERRAFORM_VERSION }}", terraform_wrapper: false }
       - run: ./scripts/ci/terraform.sh test
+
+  plan:
+    name: Plan (read-only)
+    needs: [validate, checkov, test]
+    # Forks and Dependabot get no secrets or AWS access, and act has no OIDC.
+    if: >-
+      github.event_name == 'pull_request' && github.actor != 'nektos/act' && github.actor != 'dependabot[bot]'
+      && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with: { terraform_version: "${{ env.TERRAFORM_VERSION }}", terraform_wrapper: false }
+      - run: ./scripts/ci/terraform-live.sh plan
+        env:
+          AWS_REGION: eu-north-1
+          AWS_ROLE_ARN: ${{ secrets.AWS_PLAN_ROLE_ARN }}
+          TF_STATE_BUCKET: ${{ secrets.TF_STATE_BUCKET }}
+          TF_VAR_admin_principal_arn: ${{ secrets.TF_ADMIN_PRINCIPAL_ARN }}
+          TF_VAR_api_allowed_cidrs: ${{ secrets.TF_API_ALLOWED_CIDRS }}

@@ -25,7 +25,7 @@ prod=infra/terraform/envs/prod
 terraform -chdir=$prod init -input=false -lockfile=readonly -backend-config="bucket=$TF_STATE_BUCKET" >/dev/null
 
 # "terraform destroy" removes the administrator's access before the cluster. So without
-# it, an earlier run already cleaned up and stopped later: continue with Terraform.
+# it, an earlier run probably cleaned up already. The check below makes sure.
 state=$(terraform -chdir=$prod state list)
 if [[ $state == *aws_eks_access_policy_association* ]]; then
   aws eks update-kubeconfig --name microshop --alias microshop-eks >/dev/null
@@ -39,16 +39,25 @@ if [[ $state == *aws_eks_access_policy_association* ]]; then
     done
   fi
   k -n microshop delete pvc --all --wait --timeout=5m
+else
+  echo "no access to the cluster any more: only checking for leftovers"
+fi
 
-  vpc=$(terraform -chdir=$prod output -raw vpc_id)
-  host=$(terraform -chdir=$prod output -raw shop_host)
-  zone=$(aws route53 list-hosted-zones-by-name --dns-name "${host#*.}" --max-items 1 --query 'HostedZones[0].Id' --output text)
-  for _ in $(seq 1 30); do
-    left=$(leftovers)
-    [ -n "${left//[[:space:]]/}" ] || break
-    sleep "${WAIT_SECONDS:-10}"
-  done
-  [ -z "${left//[[:space:]]/}" ] || { echo "still there, delete these first:"; echo "$left"; exit 1; }
+# Not from Terraform's outputs: a stopped "terraform destroy" can have removed them.
+vpc=$(aws ec2 describe-vpcs --filters Name=tag:Project,Values=microshop --query 'Vpcs[0].VpcId' --output text)
+host=$(sed -n 's/^host: //p' deploy/helm/certificate/values.yaml)
+[ -n "$host" ] || { echo "no host in deploy/helm/certificate/values.yaml" >&2; exit 1; }
+zone=$(aws route53 list-hosted-zones-by-name --dns-name "${host#*.}" --max-items 1 --query 'HostedZones[0].Id' --output text)
+for _ in $(seq 1 30); do
+  left=$(leftovers)
+  [ -n "${left//[[:space:]]/}" ] || break
+  sleep "${WAIT_SECONDS:-10}"
+done
+if [ -n "${left//[[:space:]]/}" ]; then
+  echo "still there, nothing more was deleted:"
+  echo "$left"
+  echo "Without access to the cluster, restore it with the apply workflow, then run this again."
+  exit 1
 fi
 
 terraform -chdir=$prod destroy -input=false -auto-approve # confirmed above

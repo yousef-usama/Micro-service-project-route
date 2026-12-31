@@ -286,6 +286,7 @@ Nothing under `services/`, `shared/` or `frontend/` was changed.
 ## 9. Known limits
 
 - Postgres and Redis run as single instances, without backups.
+- On AWS, a renewed certificate is not imported into ACM again: the ACM controller does not notice the new content. This environment runs for a few days and the certificate lasts for months. For a permanent one, let ACM issue the certificate, because it also renews it.
 - All backend services share one Postgres user, following the original `init.sql`.
 - Demo passwords (`admin123`, `app_password`) still appear in the original README, tests and `run-local.sh`. They were in the repository already, and neither the Docker nor the Kubernetes stack accepts them.
 - The reviewer needs to be given access to pull the private images. Building locally with `docker compose up --build` works without it.

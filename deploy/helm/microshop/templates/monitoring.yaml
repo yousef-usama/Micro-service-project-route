@@ -1,0 +1,155 @@
+{{- if .Values.monitoring.enabled }}
+{{- $ctx := dict "root" . "name" "metrics-exporter" }}
+{{- $m := .Values.monitoring }}
+# Publishes shop totals from Postgres and the state of Redis for Prometheus.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: metrics-exporter
+  labels: {{- include "microshop.labels" $ctx | nindent 4 }}
+data:
+{{ (.Files.Glob "monitoring/exporter/*").AsConfig | indent 2 }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: metrics-exporter
+  labels: {{- include "microshop.labels" $ctx | nindent 4 }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {{- include "microshop.selector" $ctx | nindent 6 }}
+  template:
+    metadata:
+      labels: {{- include "microshop.labels" $ctx | nindent 8 }}
+      annotations:
+        checksum/config: {{ (.Files.Glob "monitoring/exporter/*").AsConfig | sha256sum }}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      {{- include "microshop.pullSecrets" . | nindent 6 }}
+      securityContext: {{- include "microshop.podSecurity" (dict "uid" 65532 "gid" 65532) | nindent 8 }}
+      initContainers:
+        # The only container with the main database password. It creates the
+        # read-only account and writes the exporters' config files to memory.
+        - name: prepare
+          image: {{ .Values.image.registry }}/microshop-postgres:{{ .Values.postgres.tag | default .Values.image.tag }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command: [/bin/sh, /config/prepare.sh]
+          securityContext: {{- include "microshop.containerSecurity" . | nindent 12 }}
+          resources: {{- toYaml $m.resources | nindent 12 }}
+          volumeMounts:
+            - { name: config, mountPath: /config, readOnly: true }
+            - { name: secrets, mountPath: /run/secrets, readOnly: true }
+            - { name: generated, mountPath: /generated }
+      containers:
+        - name: sql-exporter
+          image: {{ $m.sqlExporterImage }}
+          args: [--config.file=/generated/sql_exporter.yml, --web.listen-address=:9399]
+          ports:
+            - { name: sql-metrics, containerPort: 9399 }
+          securityContext: {{- include "microshop.containerSecurity" . | nindent 12 }}
+          resources: {{- toYaml $m.resources | nindent 12 }}
+          readinessProbe:
+            httpGet: { path: /healthz, port: sql-metrics }
+          livenessProbe:
+            tcpSocket: { port: sql-metrics }
+          volumeMounts:
+            - { name: generated, mountPath: /generated, readOnly: true }
+        - name: redis-exporter
+          image: {{ $m.redisExporterImage }}
+          args:
+            - --redis.addr=redis://redis:6379
+            - --redis.password-file=/generated/redis.json
+            - --check-single-streams=db0=events
+            - --streams-exclude-consumer-metrics
+          ports:
+            - { name: redis-metrics, containerPort: 9121 }
+          securityContext: {{- include "microshop.containerSecurity" . | nindent 12 }}
+          resources: {{- toYaml $m.resources | nindent 12 }}
+          readinessProbe:
+            httpGet: { path: /health, port: redis-metrics }
+          livenessProbe:
+            tcpSocket: { port: redis-metrics }
+          volumeMounts:
+            - { name: generated, mountPath: /generated, readOnly: true }
+      volumes:
+        {{- include "microshop.secretVolume" (dict "root" . "keys" (list "db_password" "redis_password" "metrics_password")) | nindent 8 }}
+        - name: config
+          configMap: { name: metrics-exporter }
+        - name: generated
+          emptyDir: { medium: Memory, sizeLimit: 1Mi }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: metrics-exporter
+  labels: {{- include "microshop.labels" $ctx | nindent 4 }}
+spec:
+  type: ClusterIP
+  selector: {{- include "microshop.selector" $ctx | nindent 4 }}
+  ports:
+    - { name: sql-metrics, port: 9399, targetPort: sql-metrics }
+    - { name: redis-metrics, port: 9121, targetPort: redis-metrics }
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: metrics-exporter
+  labels: {{- include "microshop.labels" $ctx | nindent 4 }}
+spec:
+  selector:
+    matchLabels: {{- include "microshop.selector" $ctx | nindent 6 }}
+  endpoints:
+    - { port: sql-metrics, interval: 30s }
+    - { port: redis-metrics, interval: 30s }
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: microshop
+  labels: {{- include "microshop.labels" $ctx | nindent 4 }}
+spec: {{- .Files.Get "monitoring/alerts.yaml" | nindent 2 }}
+---
+# Grafana's sidecar loads every ConfigMap with this label.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: microshop-dashboard
+  labels:
+    {{- include "microshop.labels" $ctx | nindent 4 }}
+    grafana_dashboard: "1"
+data:
+{{ (.Files.Glob "monitoring/dashboard.json").AsConfig | indent 2 }}
+{{- if .Values.networkPolicy.enabled }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: metrics-exporter
+spec:
+  podSelector:
+    matchLabels: {{- include "microshop.selector" $ctx | nindent 6 }}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels: { kubernetes.io/metadata.name: monitoring }
+          podSelector:
+            matchLabels: { app.kubernetes.io/name: prometheus }
+      ports:
+        - { protocol: TCP, port: 9399 }
+        - { protocol: TCP, port: 9121 }
+  egress:
+    - to:
+        - podSelector:
+            matchLabels: {{- include "microshop.selector" (dict "root" . "name" "postgres") | nindent 14 }}
+      ports:
+        - { protocol: TCP, port: 5432 }
+    - to:
+        - podSelector:
+            matchLabels: {{- include "microshop.selector" (dict "root" . "name" "redis") | nindent 14 }}
+      ports:
+        - { protocol: TCP, port: 6379 }
+{{- end }}
+{{- end }}

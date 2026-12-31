@@ -1,0 +1,8 @@
+repoURL: https://github.com/yousef-usama/Micro-service-project-route
+revision: main
+# Selects deploy/helm/microshop/values-<environment>.yaml and
+# deploy/argocd/values/monitoring-<environment>.yaml.
+environment: prod
+monitoring:
+  enabled: true
+  chartVersion: 96.14.1

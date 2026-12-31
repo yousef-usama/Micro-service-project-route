@@ -9,7 +9,8 @@
 - [7. Docker vs Kubernetes](#7-docker-vs-kubernetes)
 - [8. Changes to existing files](#8-changes-to-existing-files)
 - [9. Known limits](#9-known-limits)
-- [10. Evidence](#10-evidence)
+- [10. GitOps and monitoring](#10-gitops-and-monitoring)
+- [11. Evidence](#11-evidence)
 
 ## 1. Architecture and design decisions
 
@@ -152,7 +153,7 @@ The chart derives service rules from the `calls` list in `values.yaml`, so URLs 
 | `internal_token` | five services |
 | `admin_password` | user-service |
 
-- `generate-secrets.sh` creates each one with 256 random bits. It refuses to overwrite existing secrets without `--force`.
+- `generate-secrets.sh` creates each one with 256 random bits. It never overwrites existing secrets without `--force`.
 - **Docker** mounts them with Compose `secrets:`. **Kubernetes** stores them in a Secret, mounted as read-only files. Each service gets only the keys it needs.
 - `secrets/` is in `.gitignore`. `.dockerignore` is an allow-list, so secrets can't enter an image by accident.
 - The pipeline scans the full git history (gitleaks) and every image (Trivy) for secrets.
@@ -286,7 +287,46 @@ Nothing under `services/`, `shared/` or `frontend/` was changed.
 - Demo passwords (`admin123`, `app_password`) still appear in the original README, tests and `run-local.sh`. They were in the repository already, and neither the Docker nor the Kubernetes stack accepts them.
 - The reviewer needs to be given access to pull the private images. Building locally with `docker compose up --build` works without it.
 
-## 10. Evidence
+## 10. GitOps and monitoring
+
+Argo CD keeps a cluster equal to what is in git. This is the setup for the AWS version. So far it has been rehearsed on minikube.
+
+```bash
+./scripts/generate-secrets.sh --k8s
+KUBE_CONTEXT=<context> REPO_URL=<repository> REVISION=<branch> ENVIRONMENT=rehearsal ./scripts/argocd-bootstrap.sh
+```
+
+`ENVIRONMENT` selects `values-<environment>.yaml`. For the rehearsal, set `image.tag` in `values-rehearsal.yaml` on a test branch first. The default, `prod`, does not work yet: `values-prod.yaml` is added together with the AWS cluster.
+
+| Path | Content |
+|---|---|
+| `scripts/argocd-bootstrap.sh` | Installs Argo CD and the root application. Run once from a laptop, so the pipeline needs no admin access to the cluster |
+| `deploy/argocd/apps/` | The applications: first monitoring, then the shop |
+| `deploy/argocd/values/monitoring.yaml` | Prometheus and Grafana settings |
+| `deploy/helm/microshop/monitoring/` | Dashboard, alerts and the exporter's queries |
+
+- **Deploy:** commit to git. Argo CD applies it within about two minutes.
+- **Roll back:** `git revert` the commit.
+- **Manual changes are undone.** A deleted deployment was back after 3 seconds.
+- **Give the database images their own tags** (`postgres.tag`, `redis.tag`). Otherwise every shop release restarts them.
+
+### Dashboard and alerts
+
+The dashboard has a business half (revenue, orders, cancellations, customers, top products, stock) and a system half (nodes, CPU, memory, pods, restarts, databases, Argo CD). Alerts cover restart loops, a node or service being down, unprocessed events, missing metrics and low stock. They are shown in Prometheus only; no email or chat is configured.
+
+`metrics-exporter` reads the business numbers with its own Postgres account. That account is read-only and limited to the columns it needs: it cannot read names, emails, password hashes or notifications. Only Prometheus can reach the exporter.
+
+Grafana and Argo CD are not public:
+
+```bash
+kubectl -n monitoring port-forward svc/monitoring-grafana 3000:80
+kubectl -n monitoring get secret grafana-admin -o jsonpath='{.data.password}' | base64 -d
+kubectl -n argocd port-forward svc/argocd-server 8081:80
+```
+
+To fill the dashboard, `scripts/demo-orders.mjs` places orders and prints the totals to expect.
+
+## 11. Evidence
 
 Screenshots of every checkpoint: [`docs/evidence`](evidence/README.md).
 

@@ -15,6 +15,9 @@ spec:
   {{- end }}
   {{- if $svc.stateful }}
   serviceName: {{ $name }}
+  # With the default, OrderedReady, a pod stuck on a broken release is never
+  # replaced, not even after a rollback. See docs/FAILURES.md.
+  podManagementPolicy: Parallel
   {{- else }}
   strategy:
     type: RollingUpdate
@@ -40,7 +43,10 @@ spec:
       {{- if and $svc.database (not $svc.stateful) }}
       initContainers:
         # Creates tables and seed data one replica at a time (see docker/init-db.js).
-        # The StatefulSet needs no lock: its pods already start in order.
+        # Not for notification-service: it would run a second event consumer under
+        # another name, and events that one leaves unfinished are never recovered.
+        # It has no seed data. If two pods create the table at the same moment, the
+        # one that fails restarts and finds it.
         - name: init-db
           image: {{ $image }}
           imagePullPolicy: {{ $root.Values.image.pullPolicy }}

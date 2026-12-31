@@ -1,0 +1,87 @@
+global:
+  scrape_timeout: 8s
+  min_interval: 25s
+  max_connections: 2
+  max_idle_connections: 1
+jobs:
+  - job_name: orders
+    collectors: [orders]
+    static_configs:
+      - targets:
+          orders: postgres://metrics:__PASSWORD__@postgres:5432/orders_db?sslmode=disable
+  - job_name: products
+    collectors: [products]
+    static_configs:
+      - targets:
+          products: postgres://metrics:__PASSWORD__@postgres:5432/products_db?sslmode=disable
+  - job_name: users
+    collectors: [users]
+    static_configs:
+      - targets:
+          users: postgres://metrics:__PASSWORD__@postgres:5432/users_db?sslmode=disable
+collectors:
+  - collector_name: orders
+    metrics:
+      - metric_name: shop_orders
+        type: gauge
+        help: Orders by current status.
+        key_labels: [status]
+        values: [orders]
+        query: |
+          SELECT s.status, count(o.id) AS orders
+          FROM (VALUES ('confirmed'), ('cancelled')) AS s(status)
+          LEFT JOIN orders o ON o.status = s.status GROUP BY s.status
+      - metric_name: shop_revenue_dollars
+        type: gauge
+        help: Value of all confirmed orders.
+        values: [revenue]
+        query: SELECT coalesce(sum(total_cents), 0) / 100.0 AS revenue FROM orders WHERE status = 'confirmed'
+      - metric_name: shop_orders_last_hour
+        type: gauge
+        help: Orders placed in the last hour.
+        values: [orders]
+        query: SELECT count(*) AS orders FROM orders WHERE created_at > now() - interval '1 hour'
+      - metric_name: shop_buyers
+        type: gauge
+        help: Accounts with at least one order.
+        values: [buyers]
+        query: SELECT count(DISTINCT user_id) AS buyers FROM orders
+      - metric_name: shop_product_revenue_dollars
+        type: gauge
+        help: Confirmed revenue of the 10 best-selling products.
+        key_labels: [product_id, product]
+        values: [revenue]
+        query: |
+          SELECT i.product_id::text AS product_id, max(i.name) AS product, sum(i.unit_price_cents * i.quantity) / 100.0 AS revenue
+          FROM order_items i JOIN orders o ON o.id = i.order_id
+          WHERE o.status = 'confirmed' GROUP BY i.product_id ORDER BY revenue DESC LIMIT 10
+  - collector_name: products
+    metrics:
+      - metric_name: shop_products
+        type: gauge
+        help: Products in the catalogue.
+        values: [products]
+        query: SELECT count(*) AS products FROM products
+      - metric_name: shop_low_stock_products
+        type: gauge
+        help: Products with fewer than 10 items left.
+        values: [products]
+        query: SELECT count(*) AS products FROM products WHERE stock < 10
+      - metric_name: shop_low_stock
+        type: gauge
+        help: Items left, for the 10 products with the lowest stock below 10.
+        key_labels: [product_id, product]
+        values: [stock]
+        query: SELECT id::text AS product_id, name AS product, stock FROM products WHERE stock < 10 ORDER BY stock LIMIT 10
+  - collector_name: users
+    metrics:
+      - metric_name: shop_customers
+        type: gauge
+        help: Registered customers.
+        values: [customers]
+        query: SELECT count(id) AS customers FROM users WHERE role = 'customer'
+      - metric_name: shop_accounts
+        type: gauge
+        help: All registered accounts, including the admin. An admin can order too.
+        values: [accounts]
+        query: SELECT count(id) AS accounts FROM users

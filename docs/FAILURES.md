@@ -12,6 +12,9 @@ What went wrong while building this project, why, and how it was fixed. The fail
 | 6 | [The deploy job silently skips the browser tests](#6-the-deploy-job-silently-skips-the-browser-tests) | Manual review | Yes |
 | 7 | [The registry refuses a signed upload](#7-the-registry-refuses-a-signed-upload) | Pipeline | Likely |
 | 8 | [The gateway image becomes public again](#8-the-gateway-image-becomes-public-again) | Manual check | No |
+| 9 | [Grafana never becomes ready and slows the whole cluster](#9-grafana-never-becomes-ready-and-slows-the-whole-cluster) | GitOps rehearsal | Yes |
+| 10 | [Argo CD does not apply the fix](#10-argo-cd-does-not-apply-the-fix) | GitOps rehearsal | Yes |
+| 11 | [Notification service stays broken after a rollback](#11-notification-service-stays-broken-after-a-rollback) | Rollback test | Yes |
 
 ## 1. Official Postgres and Redis images fail the vulnerability gate
 
@@ -106,7 +109,7 @@ After the fix, all 24 tests run:
 **Where:** [Run on `main`](https://github.com/yousef-usama/Micro-service-project-route/actions/runs/52924907671), 31 December
 
 - **What happened:** GHCR answered "access denied" while the software list (SBOM) for `microshop-postgres` was being attached. The run stopped before the Redis image and the deployment.
-- **Cause:** **Not confirmed.** The same job had pushed and signed that image seconds earlier, and the repository still had Write access, so a brief GHCR fault is the most likely explanation.
+- **Cause:** **Not confirmed.** The same job had pushed and signed that image seconds earlier, and the repository still had Write access, so a brief GHCR fault is the most likely explanation. The next run hit a different GHCR error ("blob unknown to registry") that went away on a retry.
 - **Fix:** [Pull request 6](https://github.com/yousef-usama/Micro-service-project-route/pull/6) tries registry uploads and signatures up to three times.
 
 The failed run:
@@ -122,12 +125,53 @@ The registry's error:
 **Where:** Found after the same run, 31 December
 
 - **What happened:** `microshop-gateway` was private when the pipeline checked it at 07:44 UTC, and listed as public about three minutes later. The other six stayed private.
-- **Cause:** **Unknown.** Nothing in the pipeline or scripts changes visibility, and nobody changed the setting on purpose.
+- **Cause:** **Unknown.** Nothing in the pipeline or scripts changes visibility, and nobody changed the setting on purpose. The account's security log shows no sign-in or new token at that time, but it doesn't record package changes, so it can't settle the question.
 - **Fix:** The package was deleted and republished as private. [Pull request 6](https://github.com/yousef-usama/Micro-service-project-route/pull/6) makes the check stricter: it asks GHCR for anonymous access, which reveals a public package before its image can be downloaded, and it checks all seven images again at the end. A change after the pipeline has finished would still go unnoticed.
 
 The gateway is listed as public (saved output):
 
 ![The gateway is listed as public (saved output)](evidence/screenshots/failure-05-gateway-public-again.png)
+
+## 9. Grafana never becomes ready and slows the whole cluster
+
+**Where:** GitOps rehearsal on minikube, 31 December
+
+- **What happened:** Grafana stayed at `2/3` ready and used more than 3 CPU cores. The Kubernetes API began to time out, and Argo CD lost contact with its own components.
+- **Cause:** The memory limit of 384 MB was too low for Grafana 13. It hit the limit 668,245 times without being killed, and spent its time freeing memory. The laptop made it worse: it could not keep the whole cluster in real memory.
+- **Fix:** Grafana now has 768 MB and at most 1 CPU, and no longer downloads plugins at startup. An update replaces the old pod before starting the new one. It then became ready in 34 seconds. Unused alert rules and API server metrics are switched off to save memory.
+- **Effect on the rehearsal:** Argo CD, the monitoring stack and the shop do not fit together on the laptop. Monitoring with the shop, and Argo CD with the shop, were tested separately. All three together are still to be tested on EKS.
+
+Grafana hits its memory limit (`max 668245`) and is not ready:
+
+![Grafana hits its memory limit and is not ready](evidence/screenshots/failure-09-grafana-memory.png)
+
+## 10. Argo CD does not apply the fix
+
+**Where:** GitOps rehearsal on minikube, 31 December
+
+- **What happened:** The fix for failure 9 was in git, but Argo CD did not apply it.
+- **Cause:** Argo CD installs things in order and waits for each to become healthy. By default it waits forever, and does not look at newer commits meanwhile. So the broken version blocked its own fix.
+- **Fix:** A sync now stops after 10 minutes, and retries use the newest commit. Argo CD then ended the stuck sync by itself and started applying the fixed commit.
+
+Git has the fix, but Argo CD is still waiting for the old commit `188b065`:
+
+![Argo CD is still waiting for the old commit](evidence/screenshots/failure-10-argocd-stuck-sync.png)
+
+## 11. Notification service stays broken after a rollback
+
+**Where:** GitOps rehearsal on minikube, 31 December
+
+- **What happened:** A broken release was deployed on purpose and undone with `git revert`. The shop kept answering and every other service recovered, but `notification-service` stayed on the broken image.
+- **Cause:** A known Kubernetes limitation. By default a StatefulSet waits for a pod to become ready before replacing it, and a pod with a broken image never does.
+- **Fix:** `podManagementPolicy: Parallel` in the Helm chart. In the repeated test, all pods were healthy 26 seconds after the revert. Its pods can now start at the same time. Kubernetes does not allow this change on an existing StatefulSet, so an older installation needs `kubectl -n microshop delete statefulset notification-service` once, before the upgrade. The data is in Postgres and is not affected.
+
+Kubernetes wants the good image, but the pod still has the broken one:
+
+![Kubernetes wants the good image, but the pod still has the broken one](evidence/screenshots/failure-11-statefulset-stuck.png)
+
+After the fix, every pod is back on the good release:
+
+![After the fix, every pod is back on the good release](evidence/screenshots/gitops-06-rollback.png)
 
 ## A failure on purpose
 

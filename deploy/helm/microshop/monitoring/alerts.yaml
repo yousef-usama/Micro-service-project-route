@@ -1,0 +1,34 @@
+groups:
+  - name: microshop
+    rules:
+      - alert: PodRestartLoop
+        expr: increase(kube_pod_container_status_restarts_total{namespace="microshop"}[15m]) > 3
+        labels: { severity: critical }
+        annotations: { summary: "{{ $labels.pod }} keeps restarting" }
+      - alert: NodeNotReady
+        expr: kube_node_status_condition{condition="Ready",status="true"} == 0
+        for: 5m
+        labels: { severity: critical }
+        annotations: { summary: "Node {{ $labels.node }} is not ready" }
+      - alert: ServiceHasNoReadyPods
+        expr: |
+          kube_deployment_status_replicas_available{namespace="microshop"} == 0
+          or kube_statefulset_status_replicas_ready{namespace="microshop"} == 0
+        for: 2m
+        labels: { severity: critical }
+        annotations: { summary: "{{ $labels.deployment }}{{ $labels.statefulset }} has no ready pods" }
+      - alert: NotificationEventsStuck
+        expr: sum(redis_stream_group_messages_pending{stream="events"}) + sum(redis_stream_group_lag{stream="events"}) > 50
+        for: 5m
+        labels: { severity: warning }
+        annotations: { summary: "Notification events are not being processed" }
+      - alert: ShopMetricsMissing
+        expr: absent(shop_revenue_dollars) or absent(redis_up)
+        for: 5m
+        labels: { severity: warning }
+        annotations: { summary: "Prometheus gets no shop or Redis metrics" }
+      - alert: ProductLowStock
+        expr: shop_low_stock_products > 0
+        for: 5m
+        labels: { severity: info }
+        annotations: { summary: "{{ $value }} products have fewer than 10 items left" }

@@ -86,13 +86,14 @@ Needs Node 20+, PostgreSQL 14+ binaries and `redis-server` on the PATH (run as a
 ```
 docker-compose.yml   docker-compose.test.yml (test-only ports)   .env.example
 docker/              Dockerfiles, secret loader, healthcheck, database initialiser
-deploy/helm/         Helm chart for Kubernetes
+deploy/helm/         Helm chart for Kubernetes, dashboard and alerts
+deploy/argocd/       Argo CD applications
 .github/             CI pipeline, CodeQL, Dependabot
 infra/postgres/      init.sql
 frontend/            index.html · app.js · styles.css (vanilla JS, no build step)
 services/<name>/     package.json · src/index.js · src/lib/ (copied from shared/)
 shared/lib/          log · db · redis (cache + events) · http (app, auth, errors)
-scripts/             generate-secrets · test-stack · test-k8s · run-local · test · sync-shared
+scripts/             generate-secrets · test-stack · test-k8s · run-local · test · sync-shared · argocd-bootstrap · demo-orders
 tests/               e2e.test.js · ui.test.js
 docs/                DOCUMENTATION.md and evidence
 ```

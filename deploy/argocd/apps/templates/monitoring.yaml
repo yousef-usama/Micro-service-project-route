@@ -1,0 +1,31 @@
+{{- if .Values.monitoring.enabled }}
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: monitoring
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "0"
+  finalizers: [resources-finalizer.argocd.argoproj.io]
+spec:
+  project: microshop
+  destination: { server: https://kubernetes.default.svc, namespace: monitoring }
+  sources:
+    - repoURL: https://prometheus-community.github.io/helm-charts
+      chart: kube-prometheus-stack
+      targetRevision: {{ .Values.monitoring.chartVersion }}
+      helm:
+        releaseName: monitoring
+        valueFiles:
+          - $repo/deploy/argocd/values/monitoring.yaml
+          - $repo/deploy/argocd/values/monitoring-{{ .Values.environment }}.yaml
+        ignoreMissingValueFiles: true
+    - repoURL: {{ .Values.repoURL }}
+      targetRevision: {{ .Values.revision }}
+      ref: repo
+  syncPolicy:
+    automated: { prune: true, selfHeal: true }
+    # The CRDs are too large for client-side apply.
+    syncOptions: [CreateNamespace=true, ServerSideApply=true]
+    retry: { limit: 5, refresh: true, backoff: { duration: 10s, factor: 2, maxDuration: 2m } }
+{{- end }}

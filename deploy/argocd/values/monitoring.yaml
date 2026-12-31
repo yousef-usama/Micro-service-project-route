@@ -1,0 +1,58 @@
+# Prometheus and Grafana, sized for one small node. Not reachable from outside.
+fullnameOverride: monitoring
+# These run where Prometheus cannot reach them, on EKS and on minikube.
+kubeControllerManager: { enabled: false }
+kubeScheduler: { enabled: false }
+kubeProxy: { enabled: false }
+kubeEtcd: { enabled: false }
+# Thousands of series that no panel or alert here uses.
+kubeApiServer: { enabled: false }
+# The shop's own alerts are in deploy/helm/microshop/monitoring/alerts.yaml.
+defaultRules: { create: false }
+# Alerts are shown in Prometheus. No email or chat receiver is configured.
+alertmanager: { enabled: false }
+prometheusOperator:
+  resources:
+    requests: { cpu: 10m, memory: 64Mi }
+    limits: { memory: 192Mi }
+prometheus:
+  prometheusSpec:
+    retention: 5d
+    retentionSize: 3GB
+    scrapeInterval: 30s
+    # Also read ServiceMonitors and rules that other charts create.
+    serviceMonitorSelectorNilUsesHelmValues: false
+    ruleSelectorNilUsesHelmValues: false
+    resources:
+      requests: { cpu: 50m, memory: 384Mi }
+      limits: { memory: 1Gi }
+  additionalServiceMonitors:
+    - name: argocd
+      namespaceSelector: { matchNames: [argocd] }
+      selector:
+        matchLabels: { app.kubernetes.io/component: application-controller }
+      endpoints:
+        - port: http-metrics
+grafana:
+  admin: { existingSecret: grafana-admin, userKey: username, passwordKey: password }
+  defaultDashboardsEnabled: false
+  # Two Grafanas side by side during an update can overload a small node.
+  deploymentStrategy: { type: Recreate }
+  grafana.ini:
+    analytics: { check_for_updates: false, check_for_plugin_updates: false, reporting_enabled: false }
+    # No plugin downloads at startup: the dashboard needs none.
+    plugins: { preinstall_disabled: true }
+  sidecar:
+    dashboards: { searchNamespace: ALL }
+  resources:
+    # With 384Mi, Grafana 13 used 3 CPU cores reclaiming memory and never became ready.
+    requests: { cpu: 20m, memory: 384Mi }
+    limits: { cpu: "1", memory: 768Mi }
+kube-state-metrics:
+  resources:
+    requests: { cpu: 10m, memory: 32Mi }
+    limits: { memory: 128Mi }
+prometheus-node-exporter:
+  resources:
+    requests: { cpu: 10m, memory: 16Mi }
+    limits: { memory: 64Mi }

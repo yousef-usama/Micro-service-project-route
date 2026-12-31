@@ -1,0 +1,4 @@
+apiVersion: v2
+name: microshop-apps
+description: Argo CD applications for the platform and the shop (app of apps)
+version: 0.1.0

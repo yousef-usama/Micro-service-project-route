@@ -271,6 +271,8 @@ CodeRabbit reviews each pull request. These are all its findings so far. Each wa
 | 11 | The teardown could not continue after Terraform had removed the administrator's access | Fixed: Terraform's state shows how far it got |
 | 11 | AWS keeps the first certificate after a renewal | Not fixed: the environment runs for only a few days. Listed under known limits |
 | 11 | The teardown could skip the check for leftovers when the administrator's access was missing for another reason | Fixed: it always checks before it deletes |
+| [14](https://github.com/yousef-usama/Micro-service-project-route/pull/14) | The new login text was wrong for `run-local.sh`, which still uses the demo password (two findings) | Fixed: the text refers to the README, which now covers both cases |
+| 14 | The README did not say that `run-local.sh` also accepts another admin email | Fixed |
 
 ## Smaller problems
 

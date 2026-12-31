@@ -262,7 +262,7 @@ All 25 checks pass on EKS.
 
 ![Admin page](screenshots/live-07-admin.png)
 
-The password on the login page is part of the original app. The live shop does not accept it.
+The first two pictures still show the original text with the demo password. The live shop never accepted that password, and the text has been corrected since.
 
 ### Grafana
 

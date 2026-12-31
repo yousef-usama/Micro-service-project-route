@@ -1,5 +1,49 @@
 # Microshop: 5 microservices + frontend + Postgres + Redis
 
+**Live on AWS EKS until about 3 January 2027: <https://shop.yousef-usama-cloud.click>**
+
+![The live shop](docs/evidence/screenshots/live-03-shop.png)
+
+## What I added
+
+The original repository contains only the application. This fork adds:
+
+| Part | What | More |
+|---|---|---|
+| Docker | One hardened Dockerfile for all services, Compose with Docker secrets, only the gateway published | [Run it](docs/DOCUMENTATION.md#2-run-with-docker) |
+| Kubernetes | Helm chart with probes, autoscaling, default-deny NetworkPolicies and the `restricted` Pod Security Standard | [Run it](docs/DOCUMENTATION.md#3-run-on-kubernetes) |
+| Pipeline | Tests, security scans, a vulnerability gate, private signed images, deployment test on Kubernetes | [Pipeline](docs/DOCUMENTATION.md#6-pipeline-and-security-tooling) |
+| Beyond the task | EKS with Terraform, Argo CD, secrets from AWS Secrets Manager, HTTPS, Prometheus and Grafana | [AWS](docs/DOCUMENTATION.md#12-running-on-eks) |
+
+```mermaid
+flowchart LR
+  dev[git push] --> ci[GitHub Actions<br/>test, scan, sign]
+  ci -->|images| ghcr[(Private GHCR)]
+  ci -->|commits the new tag| git[(main branch)]
+  git --> argo[Argo CD]
+  argo --> shop
+  ghcr --> shop
+  user[Browser] -->|HTTPS| alb[AWS load balancer] --> shop
+  sm[AWS Secrets Manager] -->|External Secrets| shop
+  subgraph eks[EKS, built with Terraform]
+    argo
+    shop[Shop: 5 services,<br/>Postgres, Redis]
+  end
+```
+
+**Short on time?** See the [screenshots](docs/evidence/README.md), [what failed and how it was fixed](docs/FAILURES.md), and [how AI was used](docs/DOCUMENTATION.md#14-use-of-ai).
+
+<details>
+<summary>Dashboard with demo orders, and Argo CD</summary>
+
+![Grafana](docs/evidence/screenshots/live-08-grafana.png)
+
+![Argo CD](docs/evidence/screenshots/live-10-argocd.png)
+
+</details>
+
+## The application
+
 ```
  Browser (frontend/)
     │  HTTP  /  and  /api/*
@@ -54,6 +98,8 @@ Needs Node 20+, PostgreSQL 14+ binaries and `redis-server` on the PATH (run as a
 ./scripts/run-local.sh           # starts Postgres(5433), Redis(6380), all services, gateway(8080)
 ./scripts/run-local.sh --test    # same, then runs the API/integration suite
 ```
+
+This mode is for local development only. Its default admin account is `admin@shop.local` / `admin123`. To change it, set `ADMIN_EMAIL` and `ADMIN_PASSWORD` before the first start.
 
 ## Tests
 

@@ -207,7 +207,7 @@ jobs:
           mkdir -p artifacts/sbom
           for name in $IMAGES; do
             image="$REGISTRY/microshop-$name"
-            skopeo copy --quiet --all --authfile "$HOME/.docker/config.json" --digestfile artifacts/digest \
+            ./scripts/ci/retry.sh skopeo copy --quiet --all --authfile "$HOME/.docker/config.json" --digestfile artifacts/digest \
               "oci-archive:artifacts/images/$name.tar" "docker://$image:$IMAGE_TAG"
             ./scripts/ci/check-private.sh "$image:$IMAGE_TAG"
             digest=$(cat artifacts/digest)
@@ -216,10 +216,16 @@ jobs:
               ghcr.io/aquasecurity/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36 \
               image --quiet --input artifacts/sbom.tar --format cyclonedx > "artifacts/sbom/$name.cdx.json"
             rm -f artifacts/sbom.tar
-            cosign sign --yes "$image@$digest"
-            cosign attest --yes --type cyclonedx --predicate "artifacts/sbom/$name.cdx.json" "$image@$digest"
+            ./scripts/ci/retry.sh cosign sign --yes "$image@$digest"
+            ./scripts/ci/retry.sh cosign attest --yes --type cyclonedx --predicate "artifacts/sbom/$name.cdx.json" "$image@$digest"
             echo "- \`$image:$IMAGE_TAG\` (\`$digest\`)" >> "$GITHUB_STEP_SUMMARY"
           done
+      - name: Check again that every image is private
+        if: always()
+        run: |
+          images=()
+          for name in $IMAGES; do images+=("$REGISTRY/microshop-$name:$IMAGE_TAG"); done
+          ./scripts/ci/check-private.sh "${images[@]}"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with: { name: sbom, path: artifacts/sbom }
 

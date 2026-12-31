@@ -33,12 +33,15 @@ grafana:
   admin: { existingSecret: grafana-admin, userKey: username, passwordKey: password }
   defaultDashboardsEnabled: false
   grafana.ini:
-    analytics: { check_for_updates: false, reporting_enabled: false }
+    analytics: { check_for_updates: false, check_for_plugin_updates: false, reporting_enabled: false }
+    # No plugin downloads at startup: the dashboard needs none.
+    plugins: { preinstall_disabled: true }
   sidecar:
     dashboards: { searchNamespace: ALL }
   resources:
-    requests: { cpu: 20m, memory: 128Mi }
-    limits: { memory: 384Mi }
+    # With 384Mi, Grafana 13 used 3 CPU cores reclaiming memory and never became ready.
+    requests: { cpu: 20m, memory: 384Mi }
+    limits: { cpu: "1", memory: 768Mi }
 kube-state-metrics:
   resources:
     requests: { cpu: 10m, memory: 32Mi }

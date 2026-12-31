@@ -202,13 +202,14 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
       - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
-      - name: Push the scanned files, then sign them and attach an SBOM
+      - name: Push the scanned files, check they are private, sign them and attach an SBOM
         run: |
           mkdir -p artifacts/sbom
           for name in $IMAGES; do
             image="$REGISTRY/microshop-$name"
             skopeo copy --quiet --all --authfile "$HOME/.docker/config.json" --digestfile artifacts/digest \
               "oci-archive:artifacts/images/$name.tar" "docker://$image:$IMAGE_TAG"
+            ./scripts/ci/check-private.sh "$image:$IMAGE_TAG"
             digest=$(cat artifacts/digest)
             ./scripts/ci/extract-image.sh "$name" amd64 artifacts/sbom.tar "$name:sbom"
             docker run --rm -v "$PWD:$PWD" -w "$PWD" \
@@ -219,15 +220,6 @@ jobs:
             cosign attest --yes --type cyclonedx --predicate "artifacts/sbom/$name.cdx.json" "$image@$digest"
             echo "- \`$image:$IMAGE_TAG\` (\`$digest\`)" >> "$GITHUB_STEP_SUMMARY"
           done
-      - name: Check that the images are private
-        run: |
-          for name in $IMAGES; do
-            if skopeo inspect --no-creds "docker://$REGISTRY/microshop-$name:$IMAGE_TAG" >/dev/null 2>&1; then
-              echo "::error::microshop-$name can be pulled without logging in"
-              exit 1
-            fi
-          done
-          echo "anonymous pulls are refused for every image"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with: { name: sbom, path: artifacts/sbom }
 

@@ -60,7 +60,8 @@ run "whole_stack" {
   assert {
     condition = alltrue([
       for s in jsondecode(local.service_accounts["load-balancer-controller"].policy_json).Statement :
-      can(s.Condition.ArnEquals["ec2:Vpc"]) || can(s.Condition.Null["aws:ResourceTag/elbv2.k8s.aws/cluster"])
+      try(s.Condition.ArnEquals["ec2:Vpc"] == "arn:aws:ec2:eu-north-1:123456789012:vpc/${module.vpc.vpc_id}", false)
+      || try(s.Condition.Null["aws:ResourceTag/elbv2.k8s.aws/cluster"] == "false", false)
       if s.Effect == "Allow" && length([for a in flatten([s.Action]) : a if can(regex("^ec2:(Authorize|Revoke|DeleteSecurityGroup)", a))]) > 0
     ])
     error_message = "The load balancer controller may change security groups only in our VPC, or its own ones."
@@ -68,7 +69,9 @@ run "whole_stack" {
   assert {
     condition = alltrue([
       for s in jsondecode(local.service_accounts["acm-controller"].policy_json).Statement :
-      contains([for tags in values(try(s.Condition.StringEquals, {})) : tags], "microshop")
+      try(s.Condition.StringEquals["aws:ResourceTag/Project"] == "microshop", false)
+      || (try(s.Condition.StringEquals["aws:RequestTag/Project"] == "microshop", false)
+      && length(setsubtract(flatten([s.Action]), ["acm:AddTagsToCertificate", "acm:ImportCertificate"])) == 0)
       if length([for a in flatten([s.Action]) : a if !can(regex("^acm:(Describe|List)", a))]) > 0
     ])
     error_message = "The certificate controller may change only certificates with this project's tag."

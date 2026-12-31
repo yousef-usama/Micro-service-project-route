@@ -21,6 +21,8 @@ locals {
       namespace       = "kube-system"
       service_account = "aws-load-balancer-controller"
       # The upstream policy, with security group rules limited to our own VPC.
+      # Its load balancer statements are not limited to one cluster. That is fine
+      # while the other project in this account uses no AWS load balancer.
       # Not templatefile(): Checkov then skips checks on the modules without a warning.
       policy_json = replace(
         file("${path.module}/policies/aws-load-balancer-controller.json"), "VPC_ARN",

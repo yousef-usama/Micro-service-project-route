@@ -10,7 +10,8 @@
 - [8. Changes to existing files](#8-changes-to-existing-files)
 - [9. Known limits](#9-known-limits)
 - [10. GitOps and monitoring](#10-gitops-and-monitoring)
-- [11. Evidence](#11-evidence)
+- [11. AWS infrastructure](#11-aws-infrastructure)
+- [12. Evidence](#12-evidence)
 
 ## 1. Architecture and design decisions
 
@@ -324,7 +325,47 @@ kubectl -n argocd port-forward svc/argocd-server 8081:80
 
 To fill the dashboard, `scripts/demo-orders.mjs` places orders and prints the totals to expect.
 
-## 11. Evidence
+## 11. AWS infrastructure
+
+The Terraform code for the AWS version. Nothing has been created in AWS yet.
+
+| Path under `infra/terraform/` | Content |
+|---|---|
+| `bootstrap/` | Run once from a laptop: state bucket, GitHub OIDC provider and two pipeline roles |
+| `envs/prod/` | The production environment, made of module calls |
+| `modules/vpc` | Network in two zones: public subnets for the load balancer, private ones for the node |
+| `modules/eks` | Cluster, one node, add-ons and administrator access |
+| `modules/irsa-role` | An AWS role that exactly one Kubernetes service account can use |
+| `modules/secrets` | Empty secret containers. Values never pass through Terraform |
+| `modules/route53-access` | Policies that can change only the `shop` records |
+| `modules/state-backend`, `modules/github-oidc` | Used by `bootstrap/` |
+
+- **State** is in a private, versioned S3 bucket with S3-native locking.
+- **No AWS keys in GitHub.** The pipeline gets short-lived tokens through OIDC. Pull requests get a read-only role. Changes need approval in the `production` environment.
+- **The Kubernetes API** accepts only the administrator's address, and the pipeline has no access inside the cluster.
+- **One node**, to stay within the budget. Replicas survive a crashed pod, but not the loss of the node.
+
+### Terraform pipeline
+
+`.github/workflows/terraform.yml` runs when the Terraform code changes. It is separate from `ci.yml` because it needs different permissions and should not rebuild the images.
+
+| Job | Checks |
+|---|---|
+| Validate | Formatting, `terraform validate` and `tflint` |
+| Security scan | Checkov. First it must reject `tests/insecure-example`, which proves the scan can fail |
+| Module tests | `terraform test` with a mocked AWS: who can use each role, what stays private, and the limits that protect the budget |
+
+All three run without an AWS account. The same checks run locally:
+
+```bash
+./scripts/ci/terraform.sh validate
+./scripts/ci/terraform.sh checkov
+./scripts/ci/terraform.sh test
+```
+
+Each Checkov exception is written next to its resource with the reason. Mocked tests cannot show whether AWS accepts the configuration. That needs a real plan and apply.
+
+## 12. Evidence
 
 Screenshots of every checkpoint: [`docs/evidence`](evidence/README.md).
 

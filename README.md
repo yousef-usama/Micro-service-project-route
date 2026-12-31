@@ -90,6 +90,7 @@ deploy/helm/         Helm chart for Kubernetes, dashboard and alerts
 deploy/argocd/       Argo CD applications
 .github/             CI pipeline, CodeQL, Dependabot
 infra/postgres/      init.sql
+infra/terraform/     AWS infrastructure: bootstrap, modules, production
 frontend/            index.html · app.js · styles.css (vanilla JS, no build step)
 services/<name>/     package.json · src/index.js · src/lib/ (copied from shared/)
 shared/lib/          log · db · redis (cache + events) · http (app, auth, errors)

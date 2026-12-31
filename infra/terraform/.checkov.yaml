@@ -1,0 +1,5 @@
+# Exceptions are written next to the resource, each with its reason.
+framework: [terraform]
+download-external-modules: false
+compact: true
+quiet: true

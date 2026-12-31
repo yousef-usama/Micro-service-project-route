@@ -1,4 +1,6 @@
 crds: { enabled: true }
+# Off by default for an Issuer. Without it, cert-manager ignores its AWS role.
+extraArgs: [--issuer-ambient-credentials=true]
 startupapicheck: { enabled: false }
 global:
   leaderElection: { namespace: cert-manager }

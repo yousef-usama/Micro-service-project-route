@@ -11,35 +11,44 @@ read -r -p 'This deletes the cluster and all shop data. Type "delete microshop" 
 [ "$answer" = "delete microshop" ] || { echo "stopped"; exit 1; }
 k() { kubectl --context microshop-eks "$@"; }
 
-if k -n argocd get application root >/dev/null 2>&1; then
-  # The root application has no finalizer: deleting it stops Argo CD from
-  # recreating the others, which are then deleted one by one.
-  k -n argocd delete application root --wait
-  for app in microshop certificate; do
-    k -n argocd delete application "$app" --ignore-not-found --wait --timeout=10m
-  done
-  k -n microshop delete pvc --all --wait --timeout=5m
-fi
-
+# Each request that fails stops the script. An error must not look like "nothing left".
 leftovers() {
-  aws elbv2 describe-load-balancers --query "LoadBalancers[?VpcId=='$1'].LoadBalancerArn" --output text
+  aws elbv2 describe-load-balancers --query "LoadBalancers[?VpcId=='$vpc'].LoadBalancerArn" --output text || return 1
   aws ec2 describe-volumes --filters Name=tag:Project,Values=microshop Name=tag-key,Values=kubernetes.io/created-for/pvc/name \
-    --query 'Volumes[].VolumeId' --output text
-  # DNS records of the shop. Those of other projects in the zone are not listed.
-  aws route53 list-resource-record-sets --hosted-zone-id "$zone" \
-    --query "ResourceRecordSets[?contains(Name, '$host')].Name" --output text
+    --query 'Volumes[].VolumeId' --output text || return 1
+  # The shop's DNS records: its name, names below it, and ExternalDNS's ownership records.
+  aws route53 list-resource-record-sets --hosted-zone-id "$zone" --query "ResourceRecordSets[?Name=='$host.' ||
+    ends_with(Name, '.$host.') || (starts_with(Name, '_externaldns.') && ends_with(Name, '-$host.'))].Name" --output text || return 1
 }
+
 prod=infra/terraform/envs/prod
 terraform -chdir=$prod init -input=false -lockfile=readonly -backend-config="bucket=$TF_STATE_BUCKET" >/dev/null
-vpc=$(terraform -chdir=$prod output -raw vpc_id)
-host=$(terraform -chdir=$prod output -raw shop_host)
-zone=$(aws route53 list-hosted-zones-by-name --dns-name "${host#*.}" --max-items 1 --query 'HostedZones[0].Id' --output text)
-for _ in $(seq 1 30); do
-  left=$(leftovers "$vpc" | tr -d '[:space:]')
-  [ -n "$left" ] || break
-  sleep 10
-done
-[ -z "$left" ] || { echo "still there, delete these first:"; leftovers "$vpc"; exit 1; }
+
+# Already gone when an earlier run stopped during "terraform destroy".
+cluster=$(aws eks list-clusters --query "clusters[?@=='microshop']" --output text)
+if [ -n "$cluster" ]; then
+  aws eks update-kubeconfig --name microshop --alias microshop-eks >/dev/null
+  # Every step can run again, so a stopped run can be repeated.
+  argocd=$(k get crd applications.argoproj.io --ignore-not-found -o name)
+  if [ -n "$argocd" ]; then
+    # The root application has no finalizer: deleting it stops Argo CD from
+    # recreating the others, which are then deleted one by one.
+    for app in root microshop certificate; do
+      k -n argocd delete application "$app" --ignore-not-found --wait --timeout=10m
+    done
+  fi
+  k -n microshop delete pvc --all --wait --timeout=5m
+
+  vpc=$(terraform -chdir=$prod output -raw vpc_id)
+  host=$(terraform -chdir=$prod output -raw shop_host)
+  zone=$(aws route53 list-hosted-zones-by-name --dns-name "${host#*.}" --max-items 1 --query 'HostedZones[0].Id' --output text)
+  for _ in $(seq 1 30); do
+    left=$(leftovers)
+    [ -n "${left//[[:space:]]/}" ] || break
+    sleep "${WAIT_SECONDS:-10}"
+  done
+  [ -z "${left//[[:space:]]/}" ] || { echo "still there, delete these first:"; echo "$left"; exit 1; }
+fi
 
 terraform -chdir=$prod destroy -input=false -auto-approve # confirmed above
 echo "Resources that still have the Project=microshop tag (the state bucket and pipeline roles stay):"

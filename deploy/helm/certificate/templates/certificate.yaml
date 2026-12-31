@@ -81,6 +81,7 @@ spec:
   data:
     - { secretKey: bundle, remoteRef: { key: {{ $name }}, property: tls.crt } }
     - { secretKey: key, remoteRef: { key: {{ $name }}, property: tls.key } }
+{{- if eq .Values.environment "production" }}
 ---
 # 3. The AWS controller imports the parts into ACM. The load balancer finds the
 # certificate there by host name.
@@ -95,3 +96,4 @@ spec:
   tags:
     # The controller's AWS role may only touch certificates with this tag.
     - { key: Project, value: microshop }
+{{- end }}

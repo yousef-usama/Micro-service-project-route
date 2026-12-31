@@ -309,7 +309,7 @@ KUBE_CONTEXT=<context> REPO_URL=<repository> REVISION=<branch> ENVIRONMENT=rehea
 | `deploy/helm/microshop/monitoring/` | Dashboard, alerts and the exporter's queries |
 
 - **Deploy:** commit to git. Argo CD applies it within about two minutes.
-- **Roll back:** `git revert` the commit.
+- **Roll back:** `git revert` the release commit. Running an old pipeline again does not replace a newer version.
 - **Manual changes are undone.** A deleted deployment was back after 3 seconds.
 - **Give the database images their own tags** (`postgres.tag`, `redis.tag`). Otherwise every shop release restarts them.
 
@@ -411,7 +411,7 @@ An AWS load balancer can only use certificates that are stored in AWS Certificat
 2. External Secrets splits it into certificate, chain and key, because ACM wants them separately.
 3. The ACM controller imports them. The load balancer finds the certificate by host name.
 
-`environment` in `deploy/helm/certificate/values.yaml` starts as `staging`. Browsers do not trust staging certificates, but Let's Encrypt issues only a few production ones per week, so the setup is proven with staging first.
+`environment` in `deploy/helm/certificate/values.yaml` starts as `staging`. Browsers do not trust staging certificates, but Let's Encrypt issues only a few production ones per week, so the setup is proven with staging first. Only the production certificate goes to ACM, so the shop has no load balancer until the switch.
 
 ### Stop
 
@@ -419,7 +419,7 @@ An AWS load balancer can only use certificates that are stored in AWS Certificat
 TF_STATE_BUCKET=<bucket> TF_VAR_admin_principal_arn=<ARN> TF_VAR_api_allowed_cidrs='["<address>/32"]' ./scripts/cluster-down.sh
 ```
 
-This deletes the cluster and all shop data. Terraform does not know the load balancer, disks and DNS records that the controllers created. The script therefore removes the shop first, waits until they are gone, and then runs `terraform destroy`.
+This deletes the cluster and all shop data. Terraform does not know the load balancer, disks and DNS records that the controllers created. The script therefore removes the shop first, waits until they are gone, and then runs `terraform destroy`. If it stops halfway, run it again.
 
 ## 13. Evidence
 

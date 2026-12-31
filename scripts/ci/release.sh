@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Commits a new image tag for production. Argo CD deploys it from git.
 #   scripts/ci/release.sh <commit SHA>
+# Refuses to replace a newer version, for example when an old pipeline is run again.
+# To go back on purpose, revert the release commit. Needs the full git history.
 # The database images are pinned separately and change only by hand.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
@@ -9,7 +11,12 @@ tag=${1:?image tag}
 values=deploy/helm/microshop/values-prod.yaml
 
 for _ in 1 2 3; do
-  # The first "tag" below "image:".
+  # Both commands use the first "tag" below "image:".
+  current=$(sed -n '/^image:/,/^[a-z]/ s/^  tag: //p' "$values")
+  if ! git merge-base --is-ancestor "$current" "$tag"; then
+    echo "not released: $tag is not newer than $current, which production uses" >&2
+    exit 1
+  fi
   sed -i.bak "/^image:/,/^[a-z]/ s/^  tag: .*/  tag: $tag/" "$values" && rm "$values.bak"
   if git diff --quiet -- "$values"; then
     echo "production already uses $tag"

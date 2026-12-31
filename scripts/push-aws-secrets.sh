@@ -24,8 +24,12 @@ jq -n --arg user "$GHCR_USER" --rawfile token "$work/token" \
   '{auths: {"ghcr.io": {auth: ("\($user):\($token)" | @base64)}}}' >"$work/ghcr-pull"
 
 # Kept when it exists, so that running this again does not change the password.
-if aws secretsmanager get-secret-value --secret-id microshop/grafana-admin >/dev/null 2>&1; then
+if error=$(aws secretsmanager get-secret-value --secret-id microshop/grafana-admin 2>&1 >/dev/null); then
   echo "kept microshop/grafana-admin"
+elif [[ $error != *ResourceNotFoundException* ]]; then
+  # Not proof that there is no password yet, so do not overwrite it.
+  echo "cannot read microshop/grafana-admin: $error" >&2
+  exit 1
 else
   openssl rand -hex 24 | tr -d '\n' >"$work/password"
   jq -n --rawfile password "$work/password" '{username: "admin", password: $password}' >"$work/grafana-admin"

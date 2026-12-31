@@ -260,6 +260,13 @@ CodeRabbit reviews each pull request. These are all its findings so far. Each wa
 | 10 | One error message skipped the filter for private values | Fixed |
 | 10 | A cancelled plan job could leave the state locked | Fixed: a plan that is only shown takes no lock |
 | 10 | This page did not say exactly what the plan ID leaves out (two findings) | Fixed |
+| 11 | cert-manager would have ignored its AWS role, so no certificate could be issued ([screenshot](evidence/screenshots/failure-17-review-cert-manager.png)) | Fixed: the option is off by default and is now set |
+| 11 | Switching from the staging to the production certificate could leave the staging one on the load balancer | Fixed: the staging one never goes to AWS |
+| 11 | Running an old pipeline again would have replaced a newer version in production | Fixed: only newer commits are released |
+| 11 | The teardown script skipped its cleanup when it was run a second time | Fixed: every step can be repeated |
+| 11 | The teardown script took a failed AWS request for "nothing left" | Fixed: it stops |
+| 11 | The teardown script would have waited for similar DNS names, such as `workshop` | Fixed: exact names |
+| 11 | The upload script replaced Grafana's password when it could not read the old one | Fixed: it stops |
 
 ## Smaller problems
 

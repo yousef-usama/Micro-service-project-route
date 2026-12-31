@@ -1,8 +1,9 @@
 host: shop.yousef-usama-cloud.click
 region: eu-north-1
 # staging or production. Staging is not trusted by browsers, but production allows
-# only a few certificates per week. The names below contain it, so switching creates
-# a new certificate instead of changing the old one.
+# only a few certificates per week. So prove the setup with staging first. Only the
+# production certificate goes to ACM: the load balancer would use a staging one too,
+# and ACM could then not delete it.
 environment: staging
 servers:
   staging: https://acme-staging-v02.api.letsencrypt.org/directory

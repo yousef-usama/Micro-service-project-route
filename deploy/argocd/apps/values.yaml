@@ -4,4 +4,5 @@ revision: main
 # deploy/argocd/values/monitoring-<environment>.yaml.
 environment: prod
 monitoring:
+  enabled: true
   chartVersion: 96.14.1

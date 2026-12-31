@@ -1,3 +1,4 @@
+{{- if .Values.monitoring.enabled }}
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
@@ -27,3 +28,4 @@ spec:
     # The CRDs are too large for client-side apply.
     syncOptions: [CreateNamespace=true, ServerSideApply=true]
     retry: { limit: 5, refresh: true, backoff: { duration: 10s, factor: 2, maxDuration: 2m } }
+{{- end }}

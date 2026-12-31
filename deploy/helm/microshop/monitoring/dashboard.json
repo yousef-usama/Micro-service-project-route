@@ -56,7 +56,7 @@
    ],
    "fieldConfig": {
     "defaults": {
-     "unit": "currencyUSD",
+     "unit": "prefix:$",
      "min": 0,
      "color": {
       "mode": "thresholds"
@@ -69,7 +69,8 @@
         "value": null
        }
       ]
-     }
+     },
+     "decimals": 0
     },
     "overrides": []
    },
@@ -243,7 +244,8 @@
         "value": null
        }
       ]
-     }
+     },
+     "decimals": 2
     },
     "overrides": []
    },
@@ -319,7 +321,7 @@
   {
    "id": 7,
    "type": "stat",
-   "title": "Customers who ordered",
+   "title": "Buying customers",
    "description": "Share of registered customers with at least one order.",
    "datasource": {
     "type": "prometheus",
@@ -461,7 +463,7 @@
    ],
    "fieldConfig": {
     "defaults": {
-     "unit": "currencyUSD",
+     "unit": "prefix:$",
      "min": 0,
      "color": {
       "mode": "palette-classic"
@@ -478,7 +480,8 @@
      "custom": {
       "fillOpacity": 10,
       "lineWidth": 2
-     }
+     },
+     "decimals": 0
     },
     "overrides": []
    },
@@ -514,7 +517,7 @@
       "type": "prometheus",
       "uid": "prometheus"
      },
-     "expr": "max by (product) (shop_product_revenue_dollars)",
+     "expr": "sort_desc(max by (product) (shop_product_revenue_dollars))",
      "legendFormat": "{{product}}",
      "instant": true,
      "range": false
@@ -522,7 +525,7 @@
    ],
    "fieldConfig": {
     "defaults": {
-     "unit": "currencyUSD",
+     "unit": "prefix:$",
      "min": 0,
      "color": {
       "mode": "thresholds"
@@ -535,7 +538,9 @@
         "value": null
        }
       ]
-     }
+     },
+     "displayName": "${__field.labels.product}",
+     "decimals": 0
     },
     "overrides": []
    },
@@ -546,7 +551,13 @@
      "calcs": [
       "lastNotNull"
      ]
-    }
+    },
+    "text": {
+     "titleSize": 13,
+     "valueSize": 18
+    },
+    "maxVizHeight": 40,
+    "sizing": "manual"
    }
   },
   {
@@ -571,7 +582,7 @@
       "type": "prometheus",
       "uid": "prometheus"
      },
-     "expr": "max by (product) (shop_low_stock)",
+     "expr": "sort(max by (product) (shop_low_stock))",
      "legendFormat": "{{product}}",
      "instant": true,
      "range": false
@@ -579,7 +590,7 @@
    ],
    "fieldConfig": {
     "defaults": {
-     "unit": "short",
+     "unit": "none",
      "min": 0,
      "color": {
       "mode": "thresholds"
@@ -597,7 +608,9 @@
        }
       ]
      },
-     "max": 10
+     "max": 10,
+     "displayName": "${__field.labels.product}",
+     "decimals": 0
     },
     "overrides": []
    },
@@ -608,7 +621,13 @@
      "calcs": [
       "lastNotNull"
      ]
-    }
+    },
+    "text": {
+     "titleSize": 13,
+     "valueSize": 18
+    },
+    "maxVizHeight": 40,
+    "sizing": "manual"
    }
   },
   {
@@ -989,7 +1008,7 @@
       "type": "prometheus",
       "uid": "prometheus"
      },
-     "expr": "sum(increase(kube_pod_container_status_restarts_total{namespace=\"microshop\"}[1h]))",
+     "expr": "round(sum(increase(kube_pod_container_status_restarts_total{namespace=\"microshop\"}[1h])))",
      "legendFormat": "",
      "instant": true,
      "range": false
@@ -1014,7 +1033,8 @@
         "value": 1
        }
       ]
-     }
+     },
+     "decimals": 0
     },
     "overrides": []
    },
@@ -1032,7 +1052,7 @@
   {
    "id": 19,
    "type": "stat",
-   "title": "Argo CD apps out of sync",
+   "title": "Argo CD out of sync",
    "description": "",
    "datasource": {
     "type": "prometheus",
@@ -1051,7 +1071,7 @@
       "type": "prometheus",
       "uid": "prometheus"
      },
-     "expr": "count(argocd_app_info{sync_status!=\"Synced\"}) or vector(0)",
+     "expr": "count(argocd_app_info) - (count(argocd_app_info{sync_status=\"Synced\"}) or vector(0))",
      "legendFormat": "",
      "instant": true,
      "range": false
@@ -1233,7 +1253,7 @@
       "type": "prometheus",
       "uid": "prometheus"
      },
-     "expr": "sum by (container) (rate(container_cpu_usage_seconds_total{namespace=\"microshop\",container!=\"\"}[5m]))",
+     "expr": "sum by (container) (rate(container_cpu_usage_seconds_total{namespace=\"microshop\",container!~\"|init-db|prepare\"}[5m]))",
      "legendFormat": "{{container}}"
     }
    ],

@@ -5,6 +5,10 @@ kubeControllerManager: { enabled: false }
 kubeScheduler: { enabled: false }
 kubeProxy: { enabled: false }
 kubeEtcd: { enabled: false }
+# Thousands of series that no panel or alert here uses.
+kubeApiServer: { enabled: false }
+# The shop's own alerts are in deploy/helm/microshop/monitoring/alerts.yaml.
+defaultRules: { create: false }
 # Alerts are shown in Prometheus. No email or chat receiver is configured.
 alertmanager: { enabled: false }
 prometheusOperator:
@@ -32,6 +36,8 @@ prometheus:
 grafana:
   admin: { existingSecret: grafana-admin, userKey: username, passwordKey: password }
   defaultDashboardsEnabled: false
+  # Two Grafanas side by side during an update can overload a small node.
+  deploymentStrategy: { type: Recreate }
   grafana.ini:
     analytics: { check_for_updates: false, check_for_plugin_updates: false, reporting_enabled: false }
     # No plugin downloads at startup: the dashboard needs none.

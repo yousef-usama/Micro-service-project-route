@@ -242,7 +242,57 @@ All 25 checks pass on EKS.
 
 ![Network rules on EKS](screenshots/eks-06-network-policies.png)
 
-## The app
+## Live on AWS
+
+<https://shop.yousef-usama-cloud.click>, with real orders placed through the public address. All 24 app tests also passed through it.
+
+### Shop
+
+![Login page](screenshots/live-01-login.png)
+
+![Creating an account](screenshots/live-02-register.png)
+
+![Products and cart](screenshots/live-03-shop.png)
+
+![An order](screenshots/live-04-orders.png)
+
+![Notifications](screenshots/live-05-notifications.png)
+
+![A cancelled order](screenshots/live-06-order-cancelled.png)
+
+![Admin page](screenshots/live-07-admin.png)
+
+The password on the login page is part of the original app. The live shop does not accept it.
+
+### Grafana
+
+![The dashboard with real orders](screenshots/live-08-grafana.png)
+
+The figures match the database: 33 confirmed orders worth $2,916 and 8 cancelled ones.
+
+### Prometheus
+
+The low stock alert is correct: the tests sell out some products on purpose.
+
+![Alerts](screenshots/live-09-prometheus-alerts.png)
+
+### Argo CD
+
+![All applications are healthy and in sync](screenshots/live-10-argocd.png)
+
+![The shop, deployed from the pipeline's release commit](screenshots/live-11-argocd-shop.png)
+
+### GitHub
+
+![The full pipeline on main, up to the release](screenshots/live-12-github-pipeline.png)
+
+![The approved Terraform apply](screenshots/live-13-github-terraform-apply.png)
+
+![The release commit that Argo CD deploys](screenshots/live-14-github-release-commit.png)
+
+![Merged pull requests](screenshots/live-15-github-pull-requests.png)
+
+## The app in Docker
 
 ### Shop
 

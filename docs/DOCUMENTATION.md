@@ -1,5 +1,7 @@
 # Microshop: containers, Kubernetes, CI/CD and security
 
+Live on AWS EKS for a few days from 2026-12-31: <https://shop.yousef-usama-cloud.click> ([screenshots](evidence/README.md#live-on-aws))
+
 - [1. Architecture and design decisions](#1-architecture-and-design-decisions)
 - [2. Run with Docker](#2-run-with-docker)
 - [3. Run on Kubernetes](#3-run-on-kubernetes)
@@ -412,7 +414,7 @@ An AWS load balancer can only use certificates that are stored in AWS Certificat
 2. External Secrets splits it into certificate, chain and key, because ACM wants them separately.
 3. The ACM controller imports them. The load balancer finds the certificate by host name.
 
-Let's Encrypt issues only a few production certificates per week, so the setup was proven with `environment: staging` in `deploy/helm/certificate/values.yaml` first. Browsers do not trust those. Only the production certificate goes to ACM, so the shop has no load balancer until the switch.
+Let's Encrypt issues only a few production certificates per week, so the setup was proven with `environment: staging` in `deploy/helm/certificate/values.yaml` first. Browsers do not trust those. Only the production certificate goes to ACM, so the shop has no load balancer until the switch. If the load balancer does not appear within a few minutes after that, restart its controller: it waits longer after every failed attempt.
 
 ### Stop
 

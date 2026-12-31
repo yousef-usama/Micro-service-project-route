@@ -53,7 +53,11 @@ login() { # Exchanges GitHub's OIDC token for one-hour AWS credentials.
 
 if [ -n "${AWS_ROLE_ARN:-}" ]; then login; fi
 quiet terraform init -lockfile=readonly -backend-config="bucket=$TF_STATE_BUCKET"
-quiet terraform plan -lock-timeout=2m -out="$work/plan"
+# A plan that is only shown needs no lock. If its job were cancelled, the lock would
+# stay behind and block later runs.
+lock=-lock=false
+if [ "$action" = apply ]; then lock=-lock-timeout=2m; fi
+quiet terraform plan "$lock" -out="$work/plan"
 if ! terraform show -json "$work/plan" >"$work/plan.json" 2>"$work/log"; then
   hide <"$work/log"
   echo "::error::terraform show failed"

@@ -218,7 +218,7 @@ CodeQL runs separately.
 | Push | Pushes **the same files** that were tested and scanned, signs them with cosign and attaches an SBOM |
 | Deploy | Creates a temporary Kubernetes cluster, pulls the private images with an `imagePullSecret`, installs the chart and runs `scripts/test.sh` including browser tests |
 
-- **Proof that the gate works:** every run also scans a known-vulnerable image and fails unless the gate rejects it.
+- **Proof that the gate works:** every run also scans a known-vulnerable image and fails unless the gate rejects it. [Pull request 4](https://github.com/yousef-usama/Micro-service-project-route/pull/4) shows the real pipeline blocking a vulnerable image.
 - **Credentials:** the only one used is the built-in `GITHUB_TOKEN`. Test secrets are generated per run.
 - **Supply chain:** every action and tool image is pinned to a hash. Each job gets only the permissions it needs.
 - **Updates:** Dependabot proposes weekly updates for npm, Docker images and actions.

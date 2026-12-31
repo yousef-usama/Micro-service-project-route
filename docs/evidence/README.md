@@ -86,6 +86,20 @@ Terminal screenshots show commands running live in a browser-based terminal, wit
 
 ![The app on Kubernetes, signed in as admin](screenshots/k8s-12-app-on-kubernetes.png)
 
+## Private registry
+
+### Seven private images, tagged with the commit SHA
+
+![Seven private images, tagged with the commit SHA](screenshots/registry-01-private-images.png)
+
+### Pulling works only after logging in
+
+![Pulling works only after logging in](screenshots/registry-02-login-required.png)
+
+### Every image is signed by the pipeline
+
+![Every image is signed by the pipeline](screenshots/registry-03-signature.png)
+
 ## Pipeline and security
 
 ### The pull request pipeline passes locally under `act`

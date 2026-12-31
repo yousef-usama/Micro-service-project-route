@@ -5,6 +5,13 @@
 # For Kubernetes, port-forward the same four endpoints first (see docs/DOCUMENTATION.md).
 set -euo pipefail
 cd "$(dirname "$0")/.."
+
+# scripts/test.sh skips the browser tests if Playwright is missing. Don't let CI do that silently.
+if [ "${CI:-}" = true ] && ! (cd tests && node -e "require.resolve('playwright')" 2>/dev/null); then
+  echo "::error::Playwright is not installed, so the browser tests would be skipped"
+  exit 1
+fi
+
 secret() { cat "secrets/$1"; }
 
 export GATEWAY_URL=${GATEWAY_URL:-http://localhost:8080}

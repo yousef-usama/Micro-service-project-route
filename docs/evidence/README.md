@@ -110,6 +110,22 @@ Terminal screenshots show commands running live in a browser-based terminal, wit
 
 ![The pull request pipeline passes on GitHub](screenshots/pipeline-02-github-pull-request.png)
 
+### The `main` pipeline passes on GitHub, from scans to deployment
+
+![The main pipeline passes on GitHub, from scans to deployment](screenshots/pipeline-03-github-main.png)
+
+### It deploys from the private registry and passes all 24 tests on Kubernetes
+
+![It deploys from the private registry and passes all 24 tests on Kubernetes](screenshots/pipeline-04-github-deploy.png)
+
+### A pull request with a vulnerable image is blocked
+
+![A pull request with a vulnerable image is blocked](screenshots/pipeline-05-github-vulnerable-image.png)
+
+### The scan gate's log for that pull request
+
+![The scan gate's log for that pull request](screenshots/pipeline-06-github-gate-log.png)
+
 ### No secret in the git history
 
 ![No secret in the git history](screenshots/security-01-gitleaks.png)

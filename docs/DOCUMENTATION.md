@@ -284,7 +284,7 @@ actionlint
 
 **`README.md`:** an overview at the top, and the Docker section uses generated secrets instead of the demo password.
 
-**`frontend/index.html`, one line of text:** the login page showed the demo password `admin123`, which no longer works because the password is generated. It now says that the password is set during installation.
+**`frontend/index.html`, one line of text:** the login page showed the demo password `admin123`, which does not work on Docker or Kubernetes because the password is generated there. It now refers to the README. Only `scripts/run-local.sh`, which runs without Docker, still uses the demo password by default.
 
 Nothing under `services/` or `shared/` was changed, and no behaviour in `frontend/`.
 

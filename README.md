@@ -99,6 +99,8 @@ Needs Node 20+, PostgreSQL 14+ binaries and `redis-server` on the PATH (run as a
 ./scripts/run-local.sh --test    # same, then runs the API/integration suite
 ```
 
+This mode is for local development only. Its admin account is `admin@shop.local` / `admin123`, unless you set `ADMIN_PASSWORD` before the first start.
+
 ## Tests
 
 * `tests/e2e.test.js`: 21 API/integration tests through the gateway, checking Postgres and Redis directly:
